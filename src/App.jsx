@@ -12,6 +12,15 @@ const STATE_OPTIONS={
  GB:['England','Northern Ireland','Scotland','Wales'],
  MX:['Aguascalientes','Baja California','Baja California Sur','Campeche','Chiapas','Chihuahua','Ciudad de Mexico','Coahuila','Colima','Durango','Guanajuato','Guerrero','Hidalgo','Jalisco','Mexico','Michoacan','Morelos','Nayarit','Nuevo Leon','Oaxaca','Puebla','Queretaro','Quintana Roo','San Luis Potosi','Sinaloa','Sonora','Tabasco','Tamaulipas','Tlaxcala','Veracruz','Yucatan','Zacatecas']
 };
+const CITY_OPTIONS={
+ US:['New York','Los Angeles','Chicago','Houston','Phoenix','Philadelphia','San Antonio','San Diego','Dallas','Austin','Miami','Seattle','San Francisco','Boston','Atlanta'],
+ CA:['Toronto','Vancouver','Montreal','Calgary','Edmonton','Ottawa','Winnipeg','Quebec City','Halifax'],
+ MX:['Ciudad de Mexico','Guadalajara','Monterrey','Puebla','Tijuana','Leon','Merida','Queretaro','Cancun'],
+ GB:['London','Birmingham','Manchester','Glasgow','Liverpool','Leeds','Bristol','Edinburgh','Cardiff'],
+ DE:['Berlin','Hamburg','Munich','Cologne','Frankfurt','Stuttgart','Dusseldorf'],
+ FR:['Paris','Marseille','Lyon','Toulouse','Nice','Nantes','Bordeaux'],
+ RS:['Belgrade','Novi Sad','Nis','Kragujevac','Subotica']
+};
 const countryByName=(name)=>countries.find(c=>c[0].toLowerCase()===String(name||'').toLowerCase());
 const countryByCode=(code)=>countries.find(c=>c[3]===String(code||'').toUpperCase());
 const COLLECTIONS=[
@@ -328,22 +337,34 @@ export default function App(){
 .shop-page .shop-layout>aside>button{font-family:Arial,'Segoe UI',sans-serif!important;font-size:14px!important;font-weight:600!important;line-height:1.35!important;letter-spacing:0!important;word-spacing:normal!important;text-transform:none!important;white-space:normal!important;padding:12px 14px!important;min-height:44px!important;box-sizing:border-box!important}
 .shop-page .shop-layout>aside>button.chosen{font-size:14px!important;font-weight:600!important}
 @media(min-width:760px){.category-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:24px 18px!important}.category-tile .gmx-category-name{min-height:76px!important;font-size:15px!important}}
-/* Address editor: larger, touch-friendly fields on phones and desktop. */
-.address-editor-form{width:100%;min-width:0;box-sizing:border-box}
-.address-editor-form>label,.address-editor-form .form-grid>label{display:flex;flex-direction:column;align-items:stretch;gap:7px;font-size:16px;font-weight:800;line-height:1.35;letter-spacing:.35px;color:#74133f;min-width:0}
-.address-editor-form input:not([type="checkbox"]),.address-editor-form select{display:block;width:100%;min-width:0;max-width:100%;height:56px;box-sizing:border-box;padding:13px 15px;margin-top:0;border:1px solid #d8d2d5;border-radius:10px;background:#fff;color:#24212a;font:500 17px/1.3 Arial,sans-serif}
-.address-editor-form select{cursor:pointer;appearance:auto;-webkit-appearance:menulist}
-.address-editor-form select{position:relative;z-index:1;display:block;visibility:visible;opacity:1;pointer-events:auto;background-color:#fff;color:#24212a;min-height:56px}
-.address-editor-form select option{color:#24212a;background:#fff}
-.address-editor-form input:focus,.address-editor-form select:focus{outline:2px solid #e72d69;outline-offset:1px;border-color:#e72d69}
-@media(max-width:759px){
-.address-editor-form{gap:16px!important}
-.address-editor-form>label,.address-editor-form .form-grid>label{font-size:17px!important;gap:8px!important}
-.address-editor-form input:not([type="checkbox"]),.address-editor-form select{height:60px!important;font-size:18px!important;padding:14px 15px!important}
-.address-editor-form .form-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:16px!important;width:100%!important}
-}
 
-`}</style><div className="announce">AUTHENTIC INDIAN FINDS · INTERNATIONAL SHOPPING · WHOLESALE ENQUIRIES <span>✦</span> SHIPPING OPTIONS AT CHECKOUT</div>
+/* Address forms: readable labels and large touch targets in checkout and account. */
+.address-editor-form,.checkout-guest-address{width:100%;min-width:0;box-sizing:border-box}
+.address-editor-form>label,.address-editor-form .form-grid>label,
+.checkout-guest-address>label{display:flex;flex-direction:column;align-items:stretch;gap:9px;font-size:20px;font-weight:800;line-height:1.35;letter-spacing:.45px;color:#74133f;min-width:0}
+.address-editor-form input:not([type="checkbox"]),.address-editor-form select,
+.checkout-guest-address input:not([type="checkbox"]),.checkout-guest-address select{display:block;width:100%;min-width:0;max-width:100%;height:64px;box-sizing:border-box;padding:15px 16px;margin-top:0;border:1px solid #d8d2d5;border-radius:10px;background:#fff;color:#24212a;font:600 19px/1.35 Arial,sans-serif}
+.address-editor-form select,.checkout-guest-address select{cursor:pointer;appearance:auto;-webkit-appearance:menulist}
+.address-editor-form input:focus,.address-editor-form select:focus,
+.checkout-guest-address input:focus,.checkout-guest-address select:focus{outline:2px solid #e72d69;outline-offset:1px;border-color:#e72d69}
+.checkout-guest-address{display:grid;gap:19px}
+.checkout-guest-address datalist{font-size:18px}
+@media(max-width:1100px){
+ .shop-page .shop-layout{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:22px!important;width:100%!important;max-width:100%!important}
+ .shop-page .shop-layout>aside{width:100%!important;min-width:0!important;box-sizing:border-box!important}
+ .shop-page .shop-layout>aside button{max-width:100%!important}
+ .shop-page .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;min-width:0!important}
+ .shop-page .product-card{min-width:0!important;max-width:100%!important}
+ .shop-page{min-width:0!important;overflow-x:hidden!important}
+}
+@media(max-width:600px){
+ .address-editor-form>label,.address-editor-form .form-grid>label,
+ .checkout-guest-address>label{font-size:20px!important;gap:9px!important}
+ .address-editor-form input:not([type="checkbox"]),.address-editor-form select,
+ .checkout-guest-address input:not([type="checkbox"]),.checkout-guest-address select{height:66px!important;font-size:19px!important;padding:15px 16px!important}
+ .shop-page .product-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+`}</style>
  <header><div className="head-top"><button className="hamb" aria-label="Open menu" onClick={()=>setMobile(true)} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flex:'0 0 44px',width:44,height:44,cursor:'pointer'}}><Menu/></button><button className="brand" onClick={()=>{setPage('home');setCat('All Collections')}}><img className="brand-logo" src="/gmx-logo.jpg" alt="GMX FASHION INDIA logo"/></button><div className="search"><Search size={19}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage('shop')}} placeholder="Search fashion, jewellery, spiritual essentials..."/><button onClick={()=>setPage('shop')}>SEARCH</button></div><div className="head-tools"><select value={country} onChange={e=>{setCountryManuallySelected(true);setCountry(e.target.value)}} aria-label="Currency">{countries.map(c=><option value={c[1]}>{c[0]} · {c[1]}</option>)}</select><select value={lang} onChange={e=>setLang(e.target.value)} aria-label="Language">{['English','Español','Français','Deutsch','Italiano','Português','Srpski','हिन्दी','العربية'].map(x=><option>{x}</option>)}</select><button onClick={()=>setPage('account')}><User/><span>Account</span></button><button onClick={()=>setPage('wishlist')}><Heart/><span>Wishlist</span><i>{wish.length}</i></button><button onClick={()=>setCartOpen(true)}><ShoppingBag/><span>Bag</span><i>{count}</i></button></div></div>
  </header>
  {mobile&&<div onClick={()=>setMobile(false)} style={{position:'fixed',inset:0,zIndex:10000,background:'rgba(13,18,28,.62)',backdropFilter:'blur(5px)',display:'flex',justifyContent:'flex-start'}}>
@@ -385,7 +406,13 @@ export default function App(){
   <div style={{maxWidth:'900px',display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(280px,1fr))',gap:'22px',marginTop:'22px'}}>
    <div className="contact-card"><h3>Delivery address</h3>
     {authUser&&addresses.length>0&&<div style={{display:'grid',gap:'12px'}}>{addresses.map(a=><label key={a.id} style={{display:'flex',gap:'10px',alignItems:'flex-start',border:'1px solid #e8e0d8',borderRadius:'9px',padding:'12px',cursor:'pointer'}}><input type="radio" name="checkout-address" checked={String(selectedAddressId)===String(a.id)} onChange={()=>setSelectedAddressId(a.id)}/><span><b>{a.label}{a.is_default?' · DEFAULT':''}</b><br/>{a.recipient_name} · {a.phone}<br/>{a.address_line1}{a.address_line2?', '+a.address_line2:''}, {a.city}, {a.state} {a.postal_code}, {a.country}</span></label>)}</div>}
-    {!authUser&&<><p className="muted">Guest checkout — no account or password required.</p><div style={{display:'grid',gap:'10px'}}>{[['name','Full name'],['email','Email address'],['phone','Phone / WhatsApp'],['address_line1','Street address'],['address_line2','Apartment / Landmark (optional)'],['city','City'],['state','State / Province'],['postal_code','Postal / ZIP code'],['country','Country']].map(([key,label])=><label key={key}>{label}<input required={key!=='address_line2'} type={key==='email'?'email':'text'} value={guestDetails[key]} onChange={e=>setGuestDetails(v=>({...v,[key]:e.target.value}))} style={{width:'100%',padding:'11px',marginTop:'5px',border:'1px solid #ddd',borderRadius:'8px'}}/></label>)}</div></>}
+    {!authUser&&<><p className="muted">Guest checkout — no account or password required.</p><div className="checkout-guest-address">
+      {['name','email','phone','address_line1','address_line2'].map((key)=>{const labels={name:'Full name',email:'Email address',phone:'Phone / WhatsApp',address_line1:'Street address',address_line2:'Apartment / Landmark (optional)'};return <label key={key}>{labels[key]}<input required={key!=='address_line2'} type={key==='email'?'email':'text'} value={guestDetails[key]} onChange={e=>setGuestDetails(v=>({...v,[key]:e.target.value}))} placeholder={labels[key]}/></label>})}
+      <label>City<input list="gmx-city-options" value={guestDetails.city} onChange={e=>setGuestDetails(v=>({...v,city:e.target.value}))} required placeholder="Select or type city"/><datalist id="gmx-city-options">{(CITY_OPTIONS[countryByName(guestDetails.country)?.[3]]||[]).map(city=><option key={city} value={city}/>)}</datalist></label>
+      <label>State / Province{STATE_OPTIONS[countryByName(guestDetails.country)?.[3]]?<select value={guestDetails.state} onChange={e=>setGuestDetails(v=>({...v,state:e.target.value}))} required><option value="">Select state / province</option>{STATE_OPTIONS[countryByName(guestDetails.country)[3]].map(st=><option key={st} value={st}>{st}</option>)}</select>:<input value={guestDetails.state} onChange={e=>setGuestDetails(v=>({...v,state:e.target.value}))} required placeholder="Enter state / province"/>}</label>
+      <label>Postal / ZIP code<input value={guestDetails.postal_code} onChange={e=>setGuestDetails(v=>({...v,postal_code:e.target.value}))} required placeholder="Postal / ZIP code"/></label>
+      <label>Country<select value={guestDetails.country} onChange={e=>setGuestDetails(v=>({...v,country:e.target.value,state:'',city:''}))} required><option value="">Select country</option>{countries.map(c=><option key={c[3]} value={c[0]}>{c[0]}</option>)}</select></label>
+     </div></>}
     {authUser&&<button className="outline" style={{marginTop:'14px'}} onClick={()=>setPage('account')}>MANAGE ADDRESSES</button>}
    </div>
    <div className="contact-card"><h3>Order summary</h3>
