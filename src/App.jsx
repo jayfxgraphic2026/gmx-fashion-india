@@ -375,7 +375,6 @@ export default function App(){
 .category-stickybar .category-sticky-title{flex:1;min-width:0;text-align:center;color:#243047;font:700 clamp(12px,1.5vw,16px)/1.2 Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.category-stickybar{padding:8px 10px;gap:7px}.category-stickybar button{min-height:38px;padding:7px 10px;font-size:12px}.shop-page .shop-layout>aside>button{font-size:clamp(10.5px,3.2vw,12px)!important;padding:10px 4px!important}.shop-page .shop-layout>aside{overflow:visible!important}}
 
-`}
 /* Locked-site refinement: keep the header and category controls in separate sticky rows. */
 header{position:sticky!important;top:0!important;z-index:1201!important;background:#fff}
 .category-stickybar{top:118px;z-index:1200;isolation:isolate}
