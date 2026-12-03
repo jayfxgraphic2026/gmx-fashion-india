@@ -73,8 +73,15 @@ function makeSlug(name, sku) {
 export default function Admin() {
   const [loading,setLoading]=useState(true), [authorized,setAuthorized]=useState(false), [activeTab,setActiveTab]=useState('products');
   const [products,setProducts]=useState([]), [orders,setOrders]=useState([]), [orderItems,setOrderItems]=useState([]), [message,setMessage]=useState('');
+  const [toast,setToast]=useState(null), [confirmDialog,setConfirmDialog]=useState(null);
+  function showToast(text,type='success'){setToast({text,type});window.setTimeout(()=>setToast(null),2000);}
+  function askConfirm({title,description,confirmLabel='Delete',onConfirm}){setConfirmDialog({title,description,confirmLabel,onConfirm});}
+  async function runConfirmedAction(){const action=confirmDialog?.onConfirm;setConfirmDialog(null);if(action)await action();}
   const [productCategoryFilter,setProductCategoryFilter]=useState('All Categories'), [productSearch,setProductSearch]=useState('');
   const [form,setForm]=useState(blank), [photos,setPhotos]=useState([]), [saving,setSaving]=useState(false);
+  const photoPreviews=useMemo(()=>photos.map(file=>({file,url:URL.createObjectURL(file)})),[photos]);
+  useEffect(()=>()=>photoPreviews.forEach(item=>URL.revokeObjectURL(item.url)),[photoPreviews]);
+  function selectProductPhotos(fileList){const selected=Array.from(fileList||[]).filter(file=>file.type.startsWith('image/'));setPhotos(prev=>[...prev,...selected]);}
   const [selectedProduct,setSelectedProduct]=useState(null), [variants,setVariants]=useState([]), [variantForm,setVariantForm]=useState(blankVariant), [variantPhoto,setVariantPhoto]=useState(null), [variantSaving,setVariantSaving]=useState(false), [variantMessage,setVariantMessage]=useState('');
   const [orderFilter,setOrderFilter]=useState('All'), [updatingOrder,setUpdatingOrder]=useState(''), [orderMessage,setOrderMessage]=useState(''), [savingTracking,setSavingTracking]=useState('');
   const [shippingRates,setShippingRates]=useState([]), [shippingForm,setShippingForm]=useState({id:'',country_code:'',country_name:'',currency:'USD',shipping_charge:'0',free_shipping_minimum:'',duty_percent:'0',active:true}), [shippingMessage,setShippingMessage]=useState(''), [shippingSaving,setShippingSaving]=useState(false);
@@ -132,7 +139,7 @@ export default function Admin() {
       const record={name:form.name.trim(),sku:form.sku.trim()||null,slug,category:form.category,subcategory:form.subcategory.trim()||null,description:form.description.trim()||null,price:Number(form.price),base_currency:'USD',stock:Math.max(0,Number(form.stock)||0),material:form.material.trim()||null,origin:form.origin.trim()||'India',image:primaryImage||null,images:allImages,active:Boolean(form.active),rating:form.rating===''?null:Number(form.rating),reviews:Math.max(0,Number(form.reviews)||0)};
       const result=form.id?await supabase.from('products').update(record).eq('id',form.id):await supabase.from('products').insert(record);
       if(result.error)throw result.error;
-      setMessage('Product saved successfully.');setForm({...blank});setPhotos([]);await loadProducts();
+      setMessage('');showToast(form.id?'Your product updated successfully':'Your product added successfully');setForm({...blank});setPhotos([]);await loadProducts();
     }catch(err){setMessage('Save failed: '+(err.message||'Unknown error'));}finally{setSaving(false);}
   }
 
@@ -148,7 +155,7 @@ export default function Admin() {
     setMessage(nextActive?'Product restored and visible on the website.':'Product archived. It is hidden from the website; existing order records are preserved.');
   }
   async function deleteProduct(id){
-    if(!window.confirm('Permanently delete this product? This is only possible when no saved order items reference it. For products in previous orders, use ARCHIVE instead.'))return;
+    askConfirm({title:'Delete this product?',description:'This will permanently remove the product. If it is linked to an existing order, deletion may be blocked. You can choose Cancel to keep it safe.',confirmLabel:'Delete product',onConfirm:async()=>{
     const {error}=await supabase.from('products').delete().eq('id',id);
     if(error){
       const msg=String(error.message||'');
@@ -157,7 +164,8 @@ export default function Admin() {
       }else setMessage('Delete failed: '+msg);
       return;
     }
-    if(selectedProduct?.id===id)closeVariants();setMessage('Product permanently deleted.');await loadProducts();
+    if(selectedProduct?.id===id)closeVariants();setMessage('');showToast('Product deleted successfully');await loadProducts();
+    }});
   }
   function closeVariants(){setSelectedProduct(null);setVariants([]);setVariantForm({...blankVariant});setVariantPhoto(null);setVariantMessage('');}
   async function openVariants(product){
@@ -232,7 +240,7 @@ export default function Admin() {
   }
   async function deleteOrder(order){
     const orderLabel=order.order_number||order.id;
-    if(!window.confirm(`Permanently delete order ${orderLabel}? Its saved order items will also be deleted. This action cannot be undone.`))return;
+    askConfirm({title:'Delete this order?',description:`Order ${orderLabel} and its saved order items will be permanently deleted. This action cannot be undone.`,confirmLabel:'Delete order',onConfirm:async()=>{
     setOrderMessage(`Deleting order ${orderLabel}...`);
     // Remove dependent line items first so the order can be deleted when the
     // database uses a restrictive foreign-key relationship.
@@ -246,7 +254,8 @@ export default function Admin() {
     }
     setOrders(prev=>prev.filter(o=>o.id!==order.id));
     setOrderItems(prev=>prev.filter(item=>item.order_id!==order.id));
-    setOrderMessage(`Order ${orderLabel} permanently deleted.`);
+    setOrderMessage('');showToast(`Order ${orderLabel} deleted successfully`);
+    }});
   }
   async function updateOrderStatus(orderId,status){
     setUpdatingOrder(orderId);setOrderMessage('Updating order...');
@@ -302,10 +311,13 @@ export default function Admin() {
   if(loading)return <main style={s.page}>Loading Admin Panel...</main>;
   if(!authorized)return <main style={s.page}><section style={s.card}><h1>GMX FASHION INDIA</h1><h2>Admin Login</h2><form onSubmit={login}><input name="email" type="email" placeholder="Admin email" required style={s.input}/><input name="password" type="password" placeholder="Password" required style={s.input}/><button style={s.button}>LOGIN</button></form>{message&&<p>{message}</p>}</section></main>;
 
-  return <main style={s.page}>
-    <header style={s.header}><h1 className="gmx-admin-title" style={{fontSize:"clamp(26px,3.5vw,38px)",fontWeight:800,letterSpacing:".2px",margin:0}}>GMX FASHION INDIA <span style={{color:"#cbd5e1",fontWeight:500}}>/ ADMIN</span></h1></header>
-    <nav className="gmx-admin-nav" style={s.nav}>{[['dashboard','DASHBOARD'],['orders','ORDERS'],['shipping','SHIPPING'],['customers','CUSTOMERS'],['products','PRODUCTS']].map(([id,label])=><button key={id} type="button" onClick={()=>setActiveTab(id)} style={activeTab===id?s.activeTab:s.tab}>{label}</button>)}</nav>
+  return <><style>{`@keyframes gmxToastIn{from{opacity:0;transform:translate(-50%,-44%)}to{opacity:1;transform:translate(-50%,-50%)}}@media(max-width:850px){.gmx-admin-shell{grid-template-columns:1fr!important}.gmx-admin-sidebar{display:none!important}.gmx-admin-workspace{padding:14px!important}.gmx-admin-mobile-nav{display:flex!important;overflow:auto;white-space:nowrap}.gmx-admin-mobile-nav button{flex:0 0 auto}}@media(min-width:851px){.gmx-admin-mobile-nav{display:none!important}}`}</style><main className="gmx-admin-shell" style={s.desktopShell}>
+    <aside className="gmx-admin-sidebar" style={s.sidebar}><div style={s.brandMark}>GMX<span>ADMIN</span></div><div style={s.sideCaption}>WORKSPACE</div>{[['dashboard','▦','Dashboard'],['orders','▤','Orders'],['products','◇','Products'],['customers','♙','Customers'],['shipping','⇄','Shipping']].map(([id,ico,label])=><button key={id} type="button" onClick={()=>setActiveTab(id)} style={activeTab===id?s.sideActive:s.sideButton}><span style={s.sideIcon}>{ico}</span>{label}</button>)}<div style={s.sideBottom}><span>GMX FASHION INDIA</span><button type="button" onClick={logout} style={s.sideLogout}>Log out ↗</button></div></aside>
+    <div className="gmx-admin-workspace" style={s.workspace}><header style={s.topbar}><div><div style={s.eyebrow}>GMX FASHION INDIA / MANAGEMENT</div><h1 className="gmx-admin-title" style={{fontSize:"clamp(23px,2.5vw,32px)",fontWeight:800,letterSpacing:"-.5px",margin:'4px 0 0'}}> {({dashboard:'Dashboard',orders:'Orders',shipping:'Shipping settings',customers:'Customers',products:'Product management'})[activeTab]||'Admin Panel'}</h1></div><div style={s.topbarRight}><span style={s.adminPill}>● Admin workspace</span></div></header>
+    <nav className="gmx-admin-nav gmx-admin-mobile-nav" style={s.mobileNav}>{[['dashboard','DASHBOARD'],['orders','ORDERS'],['shipping','SHIPPING'],['customers','CUSTOMERS'],['products','PRODUCTS']].map(([id,label])=><button key={id} type="button" onClick={()=>setActiveTab(id)} style={activeTab===id?s.activeTab:s.tab}>{label}</button>)}</nav>
     {message&&<p style={s.notice}>{message}</p>}
+    {toast&&<div role="status" aria-live="polite" style={{...s.toast,...(toast.type==='error'?s.toastError:{})}}><span style={s.toastCheck}>{toast.type==='error'?'!':'✓'}</span>{toast.text}</div>}
+    {confirmDialog&&<div style={s.modalBackdrop} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setConfirmDialog(null);}}><section role="dialog" aria-modal="true" aria-labelledby="gmx-confirm-title" style={s.confirmModal}><div style={s.confirmIcon}>!</div><h2 id="gmx-confirm-title" style={{margin:'0 0 8px',fontSize:'20px',color:'#172033'}}>{confirmDialog.title}</h2><p style={{margin:'0 0 22px',color:'#64748b',lineHeight:1.6}}>{confirmDialog.description}</p><div style={{display:'flex',justifyContent:'flex-end',gap:10,flexWrap:'wrap'}}><button type="button" style={s.cancelButton} onClick={()=>setConfirmDialog(null)}>Cancel</button><button type="button" style={s.confirmDelete} onClick={runConfirmedAction}>{confirmDialog.confirmLabel}</button></div></section></div>}
     {activeTab==='dashboard'&&<section style={s.card}><h2>Dashboard Overview</h2><div style={s.stats}>{[['Total Orders',stats.orders],['Pending Orders',stats.pending],['Customers',stats.customers],['Products',stats.products],['Order Value',money(stats.sales,'USD')]].map(([label,value])=><div key={label} style={s.stat}><small>{label}</small><h2>{value}</h2></div>)}</div><button style={s.secondary} onClick={()=>{loadOrders();loadProducts();}}>REFRESH DASHBOARD</button></section>}
     {activeTab==='orders'&&<section style={s.card}><div style={s.sectionHead}><h2>Customer Orders ({orders.length})</h2><button type="button" style={s.secondary} onClick={loadOrders}>REFRESH</button></div>{orderMessage&&<p style={s.notice}>{orderMessage}</p>}<label>Filter Orders</label><select style={s.input} value={orderFilter} onChange={e=>setOrderFilter(e.target.value)}>{['All',...ORDER_STATUSES].map(v=><option key={v}>{v}</option>)}</select>
       {filteredOrders.length===0&&<p>No orders found for this filter.</p>}
@@ -353,24 +365,30 @@ export default function Admin() {
     </>}
     {activeTab==='customers'&&<section style={s.card}><div style={s.sectionHead}><h2>Customers ({customers.length})</h2><button style={s.secondary} onClick={loadOrders}>REFRESH</button></div>{customers.length===0?<p>No customers with orders yet.</p>:customers.map((c,i)=><article key={`${c.email}-${i}`} style={s.product}><div style={{flex:1}}><b>{c.email}</b><p>{c.country} · {c.orders} order(s) · Last order: {c.lastOrder?new Date(c.lastOrder).toLocaleDateString():'—'}</p></div><b>{money(c.total,'USD')}</b></article>)}</section>}
     {activeTab==='products'&&<>
-      <section style={s.card}><h2>{form.id?'Edit Product':'Add New Product'}</h2><form onSubmit={saveProduct}>
-        <label>Product name *</label><input style={s.input} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} required/>
-        <label>SKU</label><input style={s.input} value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})}/>
-        <label>Category</label><select style={s.input} value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select>
-        <label>Subcategory</label><input style={s.input} value={form.subcategory} onChange={e=>setForm({...form,subcategory:e.target.value})}/>
-        <label>Description</label><textarea style={s.input} rows="4" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/>
-        <label>Price (USD) *</label><input style={s.input} type="number" min="0" step="0.01" value={form.price} onChange={e=>setForm({...form,price:e.target.value})} required/>
-        <label>Stock</label><input style={s.input} type="number" min="0" value={form.stock} onChange={e=>setForm({...form,stock:e.target.value})}/>
-        <label>Material</label><input style={s.input} value={form.material} onChange={e=>setForm({...form,material:e.target.value})}/>
-        <label>Origin</label><input style={s.input} value={form.origin} onChange={e=>setForm({...form,origin:e.target.value})}/>
-        <label>Rating</label><input style={s.input} type="number" min="0" max="5" step="0.1" value={form.rating} onChange={e=>setForm({...form,rating:e.target.value})}/>
-        <label>Reviews count</label><input style={s.input} type="number" min="0" value={form.reviews} onChange={e=>setForm({...form,reviews:e.target.value})}/>
-        <label>Product images (select multiple)</label><input style={s.input} type="file" accept="image/*" multiple onChange={e=>setPhotos(Array.from(e.target.files||[]))}/>
-        {photos.length>0&&<p>{photos.length} new image(s) selected: {photos.map(f=>f.name).join(', ')}</p>}
-        {form.images?.length>0&&<div style={s.imageGrid}>{form.images.map((url,i)=><div key={`${url}-${i}`} style={s.imageTile}><img src={url} alt={`Product ${i+1}`} style={s.galleryImage}/><small>{i===0?'★ Main image':`Image ${i+1}`}</small>{i!==0&&<button type="button" style={s.secondary} onClick={()=>setForm(prev=>{const next=[...prev.images];const [chosen]=next.splice(i,1);next.unshift(chosen);return {...prev,images:next,image:next[0]||''};})}>SET AS MAIN</button>}<button type="button" style={s.deleteSmall} onClick={()=>setForm(prev=>{const next=prev.images.filter((_,j)=>j!==i);return {...prev,images:next,image:next[0]||''};})}>REMOVE</button></div>)}</div>}
-        <label><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Show product on website</label>
-        <p><button disabled={saving} style={s.button}>{saving?'SAVING...':'SAVE PRODUCT'}</button><button type="button" style={s.secondary} onClick={()=>{setForm({...blank});setPhotos([]);setMessage('Form cleared.');}}>CLEAR FORM</button></p>
-      </form></section>
+      <section style={{...s.card,padding:'clamp(16px,2.5vw,28px)'}}>
+        <div style={{marginBottom:'20px',paddingBottom:'15px',borderBottom:'1px solid #e8edf4'}}><div style={{fontSize:'12px',fontWeight:800,letterSpacing:'1.4px',color:'#b18435'}}>PRODUCT LISTING</div><h2 style={{margin:'6px 0 4px',fontSize:'22px',color:'#14213d'}}>{form.id?'Edit Product':'Create New Product'}</h2><p style={{margin:0,color:'#64748b',fontSize:'14px'}}>Add clear product photos and complete the details below.</p></div>
+        <form onSubmit={saveProduct}>
+          <div style={s.marketPhotoPanel}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'10px',flexWrap:'wrap'}}><div><h3 style={{margin:'0 0 5px',fontSize:'17px',color:'#172033'}}>Product Photos</h3><p style={{margin:0,fontSize:'13px',color:'#64748b'}}>Add clear product photos. The first saved photo is used as the main product image.</p></div><span style={s.photoCount}>{(form.images?.length||0)+photos.length} photos</span></div>
+            <label style={s.photoUploadBox}><span style={s.photoUploadIcon}>＋</span><strong style={{fontSize:'15px',color:'#174a8b'}}>Add Photos</strong><span style={{fontSize:'12px',color:'#64748b'}}>Choose images from your device</span><input type="file" accept="image/*" multiple style={{display:'none'}} onChange={e=>{selectProductPhotos(e.target.files);e.target.value='';}}/></label>
+            {(form.images?.length>0||photoPreviews.length>0)&&<div style={s.marketPhotoGrid}>
+              {(form.images||[]).map((url,i)=><div key={`saved-${url}-${i}`} style={s.marketPhotoTile}><img src={url} alt={`Saved product ${i+1}`} style={s.marketPhotoImage}/>{i===0&&<span style={s.mainPhotoTag}>MAIN PHOTO</span>}{i!==0&&<button type="button" style={s.photoAction} onClick={()=>setForm(prev=>{const next=[...prev.images];const [chosen]=next.splice(i,1);next.unshift(chosen);return {...prev,images:next,image:next[0]||''};})}>Set as main</button>}<button type="button" style={s.photoRemove} onClick={()=>setForm(prev=>{const next=prev.images.filter((_,j)=>j!==i);return {...prev,images:next,image:next[0]||''};})}>Remove</button></div>)}
+              {photoPreviews.map((item,i)=><div key={`${item.file.name}-${i}`} style={s.marketPhotoTile}><img src={item.url} alt={`New product ${i+1}`} style={s.marketPhotoImage}/><span style={s.newPhotoTag}>NEW PHOTO</span><button type="button" style={s.photoRemove} onClick={()=>setPhotos(prev=>prev.filter((_,j)=>j!==i))}>Remove</button></div>)}
+            </div>}
+            <p style={{margin:'12px 0 0',fontSize:'12px',color:'#64748b'}}>Tip: Use front, back, close-up and detail photos to help customers understand the product.</p>
+          </div>
+          <div style={s.formSection}><h3 style={s.formSectionTitle}>Basic Information</h3>
+            <label style={s.marketLabel}>Product Name <span>*</span><input style={s.marketInput} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Enter product name" required/></label>
+            <label style={s.marketLabel}>SKU<input style={s.marketInput} value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})} placeholder="Enter SKU (optional)"/></label>
+            <div style={s.marketTwoCol}><label style={s.marketLabel}>Category<select style={s.marketInput} value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><label style={s.marketLabel}>Subcategory<input style={s.marketInput} value={form.subcategory} onChange={e=>setForm({...form,subcategory:e.target.value})} placeholder="Enter subcategory"/></label></div>
+            <label style={s.marketLabel}>Description<textarea style={{...s.marketInput,minHeight:'110px',resize:'vertical'}} rows="4" value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Describe the product, features and details..."/></label>
+          </div>
+          <div style={s.formSection}><h3 style={s.formSectionTitle}>Price & Inventory</h3><div style={s.marketTwoCol}><label style={s.marketLabel}>Price (USD) <span>*</span><input style={s.marketInput} type="number" min="0" step="0.01" value={form.price} onChange={e=>setForm({...form,price:e.target.value})} placeholder="0.00" required/></label><label style={s.marketLabel}>Stock<input style={s.marketInput} type="number" min="0" value={form.stock} onChange={e=>setForm({...form,stock:e.target.value})} placeholder="0"/></label></div></div>
+          <div style={s.formSection}><h3 style={s.formSectionTitle}>Product Details</h3><div style={s.marketTwoCol}><label style={s.marketLabel}>Material<input style={s.marketInput} value={form.material} onChange={e=>setForm({...form,material:e.target.value})} placeholder="e.g. Cotton, Silk, Brass"/></label><label style={s.marketLabel}>Origin<input style={s.marketInput} value={form.origin} onChange={e=>setForm({...form,origin:e.target.value})} placeholder="Country of origin"/></label><label style={s.marketLabel}>Rating<input style={s.marketInput} type="number" min="0" max="5" step="0.1" value={form.rating} onChange={e=>setForm({...form,rating:e.target.value})} placeholder="0 to 5"/></label><label style={s.marketLabel}>Reviews Count<input style={s.marketInput} type="number" min="0" value={form.reviews} onChange={e=>setForm({...form,reviews:e.target.value})} placeholder="0"/></label></div></div>
+          <label style={s.activeListing}><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> <span><strong>Show product on website</strong><small style={{display:'block',color:'#64748b',marginTop:'3px'}}>Customers can see this product when this option is enabled.</small></span></label>
+          <div style={{display:'flex',gap:'10px',flexWrap:'wrap',marginTop:'20px'}}><button disabled={saving} style={{...s.button,margin:0,minWidth:'170px'}}>{saving?'SAVING...':form.id?'UPDATE PRODUCT':'PUBLISH PRODUCT'}</button><button type="button" style={{...s.secondary,margin:0}} onClick={()=>{setForm({...blank});setPhotos([]);setMessage('Form cleared.');}}>CLEAR FORM</button></div>
+        </form>
+      </section>
       {selectedProduct&&<section style={s.card}><h2>Size & Colour — {selectedProduct.name}</h2><button type="button" style={s.secondary} onClick={closeVariants}>CLOSE</button><form onSubmit={saveVariant}><label>Size (S, M, L, XL, XXL)</label><input style={s.input} value={variantForm.size} onChange={e=>setVariantForm({...variantForm,size:e.target.value})} required/><label>Colour</label><input style={s.input} placeholder="Black, White, Blue..." value={variantForm.color} onChange={e=>setVariantForm({...variantForm,color:e.target.value})} required/><label>Variant SKU</label><input style={s.input} value={variantForm.sku} onChange={e=>setVariantForm({...variantForm,sku:e.target.value})}/><label>Variant Stock</label><input style={s.input} type="number" min="0" value={variantForm.stock} onChange={e=>setVariantForm({...variantForm,stock:e.target.value})}/><label>Variant image (optional)</label><input style={s.input} type="file" accept="image/*" onChange={e=>setVariantPhoto(e.target.files?.[0]||null)}/><input style={s.input} type="url" placeholder="Or paste an image URL" value={variantForm.image_url} onChange={e=>setVariantForm({...variantForm,image_url:e.target.value})}/><button disabled={variantSaving} style={s.button} type="submit">{variantSaving?'SAVING...':'SAVE VARIANT'}</button></form>{variantMessage&&<p>{variantMessage}</p>}<h3>Saved Variants ({variants.length})</h3>{variants.length===0&&<p>No variants added yet.</p>}{variants.map(v=><article key={v.id} style={s.product}>{v.image_url&&<img src={v.image_url} alt={`${v.color} ${v.size}`} style={s.image}/>}<div style={{flex:1}}><b>Size: {v.size} | Colour: {v.color}</b><p>SKU: {v.sku||'Not set'} · Stock: {v.stock}</p><small>{v.active?'Active':'Hidden'}</small></div><button type="button" style={s.delete} onClick={()=>deleteVariant(v.id)}>DELETE</button></article>)}</section>}
       <section style={s.card}>
         <div style={s.sectionHead}>
@@ -400,11 +418,35 @@ export default function Admin() {
         </article>)}
       </section>
     </>}
-    <footer style={s.footer}><span>GMX FASHION INDIA · ADMIN CONSOLE</span><button type="button" onClick={logout} style={s.footerLogout}>LOG OUT</button></footer>
-  </main>;
+    <footer style={s.footer}><span>GMX FASHION INDIA · ADMIN CONSOLE</span><span>Secure management workspace</span></footer>
+    </div>
+  </main></>;
 }
 
 const s={
+  desktopShell:{display:'grid',gridTemplateColumns:'250px minmax(0,1fr)',minHeight:'100vh',background:'#f4f6fa',fontFamily:'Inter, Arial, sans-serif',color:'#172033'},
+  sidebar:{position:'sticky',top:0,height:'100vh',boxSizing:'border-box',padding:'26px 18px',background:'#101c32',color:'#fff',display:'flex',flexDirection:'column',gap:'9px'},
+  brandMark:{fontSize:'25px',fontWeight:900,letterSpacing:'1px',padding:'5px 12px 28px',color:'#fff'},
+  sideCaption:{fontSize:'10px',fontWeight:800,letterSpacing:'1.8px',color:'#8392aa',padding:'0 13px 10px'},
+  sideButton:{display:'flex',alignItems:'center',gap:13,width:'100%',textAlign:'left',padding:'13px 14px',border:0,borderRadius:10,background:'transparent',color:'#c7d1e0',fontSize:14,fontWeight:650,cursor:'pointer'},
+  sideActive:{display:'flex',alignItems:'center',gap:13,width:'100%',textAlign:'left',padding:'13px 14px',border:0,borderRadius:10,background:'#25466f',color:'#fff',fontSize:14,fontWeight:750,cursor:'pointer',boxShadow:'inset 3px 0 #d6ad61'},
+  sideIcon:{width:20,textAlign:'center',fontSize:18},
+  sideBottom:{marginTop:'auto',padding:'18px 12px 4px',borderTop:'1px solid #293850',display:'grid',gap:12,fontSize:10,letterSpacing:1,color:'#8fa0b7'},
+  sideLogout:{border:0,background:'transparent',color:'#fff',textAlign:'left',padding:0,fontSize:13,cursor:'pointer'},
+  workspace:{minWidth:0,padding:'28px clamp(18px,3vw,42px)',boxSizing:'border-box'},
+  topbar:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:15,flexWrap:'wrap',padding:'5px 0 22px',borderBottom:'1px solid #e2e8f0'},
+  eyebrow:{fontSize:10,fontWeight:800,letterSpacing:1.7,color:'#a17b39'},
+  topbarRight:{display:'flex',alignItems:'center',gap:10},
+  adminPill:{fontSize:12,fontWeight:700,color:'#246044',background:'#e7f5ed',padding:'9px 13px',borderRadius:30},
+  mobileNav:{display:'none'},
+  toast:{position:'fixed',zIndex:10001,top:'50%',left:'50%',transform:'translate(-50%,-50%)',display:'flex',alignItems:'center',gap:11,padding:'15px 22px',borderRadius:14,background:'#142d25',color:'#fff',fontSize:14,fontWeight:700,boxShadow:'0 18px 55px rgba(15,23,42,.28)',maxWidth:'min(90vw,420px)',animation:'gmxToastIn .2s ease-out'},
+  toastError:{background:'#7f1d1d'},
+  toastCheck:{display:'grid',placeItems:'center',width:24,height:24,borderRadius:'50%',background:'#2c8a5b',color:'#fff',fontWeight:900},
+  modalBackdrop:{position:'fixed',inset:0,zIndex:10000,background:'rgba(15,23,42,.52)',display:'grid',placeItems:'center',padding:18,backdropFilter:'blur(3px)'},
+  confirmModal:{width:'min(100%,430px)',boxSizing:'border-box',background:'#fff',padding:26,borderRadius:18,boxShadow:'0 24px 70px rgba(0,0,0,.25)',textAlign:'left'},
+  confirmIcon:{width:38,height:38,borderRadius:'50%',display:'grid',placeItems:'center',background:'#fff1f2',color:'#be123c',fontSize:20,fontWeight:900,marginBottom:16},
+  cancelButton:{padding:'10px 18px',border:'1px solid #d5dce7',borderRadius:9,background:'#fff',color:'#334155',fontWeight:700,cursor:'pointer'},
+  confirmDelete:{padding:'10px 18px',border:0,borderRadius:9,background:'#c62828',color:'#fff',fontWeight:750,cursor:'pointer'},
   page:{maxWidth:'1320px',margin:'12px auto',padding:'clamp(12px,2.2vw,24px)',fontFamily:'Inter, Arial, sans-serif',color:'#172033',background:'#f5f7fb',minHeight:'100vh',boxSizing:'border-box',transition:'all .2s ease'},
   header:{display:'flex',justifyContent:'flex-start',alignItems:'center',flexWrap:'wrap',gap:'12px',padding:'clamp(14px,2.2vw,22px) clamp(16px,2.5vw,26px)',background:'linear-gradient(125deg,#102b52 0%,#174a8b 58%,#d9a441 160%)',color:'#fff',border:'1px solid #173e70',borderRadius:'20px',boxShadow:'0 12px 30px rgba(15,23,42,.12)'},
   nav:{display:'flex',gap:'8px',flexWrap:'wrap',margin:'12px 0',padding:'8px',background:'#e8edf5',border:'1px solid #d9e1ed',borderRadius:'16px'},
@@ -421,6 +463,24 @@ const s={
   galleryImage:{width:'100%',height:'90px',objectFit:'cover',borderRadius:'6px'},
   imageGrid:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(110px,1fr))',gap:'10px',margin:'10px 0 18px'},
   imageTile:{border:'1px solid #ddd',borderRadius:'8px',padding:'7px',display:'flex',flexDirection:'column',gap:'4px'},
+  marketPhotoPanel:{background:'#f8fafc',border:'1px solid #e2e8f0',borderRadius:'15px',padding:'16px',marginBottom:'20px'},
+  photoCount:{fontSize:'12px',fontWeight:800,color:'#174a8b',background:'#eaf1ff',padding:'7px 10px',borderRadius:'20px'},
+  photoUploadBox:{marginTop:'15px',minHeight:'135px',border:'2px dashed #9bb6db',borderRadius:'13px',background:'#fff',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:'6px',cursor:'pointer',textAlign:'center'},
+  photoUploadIcon:{width:'38px',height:'38px',borderRadius:'50%',background:'#eaf1ff',color:'#174a8b',fontSize:'28px',lineHeight:'36px',fontWeight:400},
+  marketPhotoGrid:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(112px,1fr))',gap:'10px',marginTop:'14px'},
+  marketPhotoTile:{minWidth:0,border:'1px solid #dbe3ee',background:'#fff',borderRadius:'11px',padding:'7px',display:'flex',flexDirection:'column',gap:'6px'},
+  marketPhotoImage:{width:'100%',height:'112px',objectFit:'cover',borderRadius:'7px',background:'#f1f5f9'},
+  mainPhotoTag:{fontSize:'10px',fontWeight:800,color:'#166534',background:'#dcfce7',padding:'4px 6px',borderRadius:'5px',textAlign:'center'},
+  newPhotoTag:{fontSize:'10px',fontWeight:800,color:'#174a8b',background:'#eaf1ff',padding:'4px 6px',borderRadius:'5px',textAlign:'center'},
+  photoAction:{border:0,background:'#edf2f8',color:'#174a8b',borderRadius:'6px',padding:'6px',fontSize:'11px',fontWeight:700,cursor:'pointer'},
+  photoRemove:{border:0,background:'#fff1f2',color:'#b42318',borderRadius:'6px',padding:'6px',fontSize:'11px',fontWeight:700,cursor:'pointer'},
+  formSection:{padding:'17px 0',borderBottom:'1px solid #edf1f6'},
+  formSectionTitle:{margin:'0 0 14px',fontSize:'16px',color:'#172033'},
+  marketLabel:{display:'block',fontSize:'14px',fontWeight:700,color:'#334155',margin:'0 0 14px'},
+  marketInput:{display:'block',width:'100%',boxSizing:'border-box',padding:'14px 14px',marginTop:'7px',border:'1px solid #cbd5e1',borderRadius:'10px',background:'#fff',color:'#0f172a',fontSize:'15px',fontWeight:400,outlineColor:'#2563eb'},
+  marketTwoCol:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,230px),1fr))',gap:'12px'},
+  activeListing:{display:'flex',alignItems:'flex-start',gap:'10px',padding:'15px',marginTop:'18px',border:'1px solid #dbe4f0',borderRadius:'11px',background:'#f8fafc',fontSize:'14px',color:'#172033'},
+
   sectionHead:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'12px',flexWrap:'wrap'},
   stats:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:'12px',margin:'14px 0'},
   stat:{background:'linear-gradient(145deg,#f8fafc,#eef3fa)',padding:'16px',border:'1px solid #e5ebf4',borderRadius:'13px'},
