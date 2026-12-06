@@ -71,7 +71,7 @@ function parseProductsCsv(text) {
   }
   row.push(cell);if(row.some(value=>value.trim()))rows.push(row);
   if(rows.length<2) throw new Error('CSV must contain a header row and at least one product row.');
-  const headers=rows.shift().map(value=>value.trim().toLowerCase());
+  const headers=rows.shift().map((value,index)=>value.trim().replace(/^\uFEFF/,'').toLowerCase().replace(/[\s-]+/g,'_'));
   return rows.map(values=>Object.fromEntries(headers.map((header,index)=>[header,(values[index]||'').trim()])));
 }
 
@@ -129,7 +129,7 @@ export default function Admin() {
   async function runConfirmedAction(){const action=confirmDialog?.onConfirm;setConfirmDialog(null);if(action)await action();}
   const [productCategoryFilter,setProductCategoryFilter]=useState('All Categories'), [productSearch,setProductSearch]=useState('');
   const [form,setForm]=useState(blank), [photos,setPhotos]=useState([]), [saving,setSaving]=useState(false);
-  const [bulkBusy,setBulkBusy]=useState(false), [bulkProgress,setBulkProgress]=useState(''), [bulkImageFiles,setBulkImageFiles]=useState([]);
+  const [bulkBusy,setBulkBusy]=useState(false), [bulkProgress,setBulkProgress]=useState(''), [bulkImageFiles,setBulkImageFiles]=useState([]), [bulkCsvFile,setBulkCsvFile]=useState(null);
   const photoPreviews=useMemo(()=>photos.map(file=>({file,url:URL.createObjectURL(file)})),[photos]);
   useEffect(()=>()=>photoPreviews.forEach(item=>URL.revokeObjectURL(item.url)),[photoPreviews]);
   function selectProductPhotos(fileList){const selected=Array.from(fileList||[]).filter(file=>file.type.startsWith('image/'));setPhotos(prev=>[...prev,...selected]);}
@@ -217,19 +217,20 @@ export default function Admin() {
     try {
       const csv = await file.text();
       const rows = parseProductsCsv(csv);
-      let added=0, skipped=0, failed=0, translationMisses=0;
+      let added=0, skipped=0, failed=0, translationMisses=0, invalidRows=0, duplicateRows=0;
       for (let index=0; index<rows.length; index++) {
         const row=rows[index];
         const name=row.name || row.product_name || '';
-        const price=Number(row.price);
-        if (!name || row.price==='' || !Number.isFinite(price) || price<0) { skipped++; continue; }
+        const priceText=String(row.price??'').replace(/[$£€₹,\s]/g,'').trim();
+        const price=Number(priceText);
+        if (!name || priceText==='' || !Number.isFinite(price) || price<0) { skipped++; invalidRows++; continue; }
         const category=categories.find(item=>item.toLowerCase()===String(row.category||'').toLowerCase()) || collectionForProduct({name,category:row.category||'',subcategory:row.subcategory||'',description:row.description||''});
         const sku=String(row.sku||'').trim();
         try {
           if (sku) {
             const duplicate=await supabase.from('products').select('id').eq('sku',sku).maybeSingle();
             if (duplicate.error) throw duplicate.error;
-            if (duplicate.data) { skipped++; continue; }
+            if (duplicate.data) { skipped++; duplicateRows++; continue; }
           }
           const matchedImages=imagesForBulkRow(row,name,sku,imageFiles);
           let uploadedImageUrls=[];
@@ -245,10 +246,10 @@ export default function Admin() {
           const {error}=await supabase.from('products').insert({...base,translations:translated.translations});
           if(error) throw error;
           added++;
-        } catch(error) { failed++; }
+        } catch(error) { failed++; console.error('Bulk product row failed:', {row,error}); }
       }
       await loadProducts();
-      setBulkProgress(`Bulk upload finished: ${added} added, ${skipped} skipped, ${failed} failed. ${translationMisses} translation field(s) could not be generated.`);
+      setBulkProgress(`Bulk upload finished: ${added} added, ${skipped} skipped, ${failed} failed.\nSkipped because required name/price is missing or invalid: ${invalidRows}.\nSkipped because SKU already exists: ${duplicateRows}.\nTranslation fields unavailable: ${translationMisses}.`);
       showToast(`${added} product(s) uploaded`);
     } catch(error) { setBulkProgress(`Bulk upload failed: ${error.message||'Invalid CSV'}`); }
     finally { setBulkBusy(false); }
@@ -478,18 +479,20 @@ export default function Admin() {
     {activeTab==='products'&&<>
       <section style={s.card}>
         <h2 style={{marginTop:0}}>Bulk Product Upload</h2>
-        <p style={{color:'#64748b',fontSize:'13px',lineHeight:1.5}}>पहले Product Images का पूरा Folder चुनें, फिर उसी Products की CSV फाइल Upload करें। CSV में <b>name, price</b> जरूरी हैं। Image filenames को SKU या Product Name से match किया जाएगा। Matching Images Supabase Storage में Upload होंगी और Product के साथ जुड़ेंगी। Existing SKU matches skip होंगे; पुराने Products overwrite नहीं होंगे।</p>
+        <p style={{color:'#64748b',fontSize:'13px',lineHeight:1.5}}>पहले Product Images का Folder चुनें, फिर Products की CSV फाइल चुनें। इसके बाद नीचे <b>START UPLOAD</b> दबाएँ। CSV में <b>name</b> और <b>price</b> जरूरी हैं। Image filenames SKU या Product Name से match होने चाहिए। पहले से मौजूद SKU वाले Products सुरक्षा के लिए Skip होंगे; पुराने Products overwrite नहीं होंगे।</p>
         <div style={{display:'grid',gap:'14px'}}>
-          <label style={{display:'grid',gap:'7px',color:'#334155',fontSize:'13px',fontWeight:700}}>1. UPLOAD PRODUCT IMAGES FOLDER
-            <input style={s.input} type="file" multiple accept="image/*" webkitdirectory="" directory="" disabled={bulkBusy} onChange={e=>{const files=Array.from(e.target.files||[]).filter(file=>file.type.startsWith('image/'));setBulkImageFiles(files);setBulkProgress(files.length?`${files.length} image file(s) selected. Now choose the CSV file.`:'');e.target.value='';}} />
+          <label style={{display:'grid',gap:'7px',color:'#334155',fontSize:'13px',fontWeight:700}}>1. SELECT PRODUCT IMAGES FOLDER
+            <input style={s.input} type="file" multiple accept="image/*" webkitdirectory="" directory="" disabled={bulkBusy} onChange={e=>{const files=Array.from(e.target.files||[]).filter(file=>file.type.startsWith('image/'));setBulkImageFiles(files);setBulkProgress(files.length?`${files.length} image file(s) selected.`:'No images selected.');}} />
           </label>
-          <p style={{margin:0,fontSize:'12px',color:'#64748b'}}>{bulkImageFiles.length?`${bulkImageFiles.length} image(s) selected`:'No image folder selected yet. You can still upload a CSV that contains public image URLs.'}</p>
-          <label style={{display:'grid',gap:'7px',color:'#334155',fontSize:'13px',fontWeight:700}}>2. UPLOAD CSV FILE
-            <input style={s.input} type="file" accept=".csv,text/csv" disabled={bulkBusy} onChange={e=>{const file=e.target.files?.[0];if(file)handleBulkCsv(file,bulkImageFiles);e.target.value='';}} />
+          <p style={{margin:0,fontSize:'12px',color:'#64748b'}}>{bulkImageFiles.length?`${bulkImageFiles.length} image(s) selected`:'No image folder selected. You may use public image URLs in CSV instead.'}</p>
+          <label style={{display:'grid',gap:'7px',color:'#334155',fontSize:'13px',fontWeight:700}}>2. SELECT CSV FILE
+            <input style={s.input} type="file" accept=".csv,text/csv" disabled={bulkBusy} onChange={e=>{setBulkCsvFile(e.target.files?.[0]||null);setBulkProgress(e.target.files?.[0]?`CSV selected: ${e.target.files[0].name}`:'No CSV selected.');}} />
           </label>
+          {bulkCsvFile&&<p style={{margin:0,fontSize:'12px',color:'#64748b'}}>Selected CSV: {bulkCsvFile.name}</p>}
+          <button type="button" disabled={bulkBusy||!bulkCsvFile} style={{...s.button,width:'100%',opacity:(bulkBusy||!bulkCsvFile)?0.55:1,cursor:(bulkBusy||!bulkCsvFile)?'not-allowed':'pointer'}} onClick={()=>handleBulkCsv(bulkCsvFile,bulkImageFiles)}>{bulkBusy?'UPLOADING PRODUCTS...':'START UPLOAD'}</button>
         </div>
         {bulkBusy&&<p style={{color:'#174a8b',fontSize:'13px'}}>{bulkProgress}</p>}
-        {!bulkBusy&&bulkProgress&&<p style={{color:'#475569',fontSize:'13px'}}>{bulkProgress}</p>}
+        {!bulkBusy&&bulkProgress&&<p style={{color:'#475569',fontSize:'13px',whiteSpace:'pre-wrap'}}>{bulkProgress}</p>}
         <p style={{fontSize:'12px',color:'#9a6b22',marginBottom:0}}>Translation uses the MyMemory free service. It may limit requests or leave some language fields blank; original English product data is still saved. Images must be named with the matching Product SKU or Product Name (for example GMX-001.jpg or Brass-Diya.jpg).</p>
       </section>
       <section style={{...s.card,padding:'clamp(16px,2.5vw,28px)'}}>
