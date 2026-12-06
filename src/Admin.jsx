@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
+import { LANGUAGE_OPTIONS } from './translations.js';
 
 const categories = ['Luxury Premium Apparels & Layering','Fine Jewelry Collection','Spiritual & Puja Essentials','Modern Western & Streetwear','Cultural & Multireligious Lines','Aromatics & Lifestyle Fragrances','Indian Handicrafts'];
 const clothingCategories = ['Luxury Premium Apparels & Layering','Modern Western & Streetwear','Cultural & Multireligious Lines'];
@@ -21,9 +22,58 @@ function collectionForProduct(p){
  if(/women|men|apparel|clothing|shawl|shrug|poncho|kaftan|cord set/.test(combined))return 'Luxury Premium Apparels & Layering';
  return 'Cultural & Multireligious Lines';
 }
-const blank = { id:'', originalName:'', name:'', sku:'', slug:'', category:'Luxury Premium Apparels & Layering', subcategory:'', description:'', price:'', stock:0, material:'', origin:'India', image:'', images:[], active:true, rating:'', reviews:0 };
+const blank = { id:'', originalName:'', name:'', sku:'', slug:'', category:'Luxury Premium Apparels & Layering', subcategory:'', description:'', translations:{}, price:'', stock:0, material:'', origin:'India', image:'', images:[], active:true, rating:'', reviews:0 };
 const blankVariant = { size:'', color:'', sku:'', stock:0, image_url:'' };
 const ORDER_STATUSES = ['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled'];
+
+// MyMemory free endpoint. Missing fields only are translated; manually entered text is preserved.
+const wait = ms => new Promise(resolve => window.setTimeout(resolve, ms));
+async function translateProductText(text, targetCode) {
+  if (!String(text || '').trim()) return '';
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(String(text).trim())}&langpair=en|${encodeURIComponent(targetCode)}`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Translation service returned ${response.status}`);
+  const data = await response.json();
+  const translated = data?.responseData?.translatedText;
+  if (data?.responseStatus !== 200 || !translated) throw new Error(data?.responseDetails || 'Translation unavailable');
+  return translated.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+}
+async function fillMissingTranslations(product, current = {}, onProgress) {
+  const translations = { ...(current || {}) };
+  const fields = ['name','category','subcategory','description'];
+  const targets = LANGUAGE_OPTIONS.filter(language => language.value !== 'English');
+  let completed = 0, failed = 0;
+  for (const language of targets) {
+    const entry = { ...(translations[language.value] || {}) };
+    for (const field of fields) {
+      const source = String(product[field] || '').trim();
+      if (!source || String(entry[field] || '').trim()) continue;
+      try {
+        entry[field] = await translateProductText(source, language.code);
+        await wait(350);
+      } catch (_) { failed += 1; }
+    }
+    if (Object.values(entry).some(value => String(value || '').trim())) translations[language.value] = entry;
+    completed += 1;
+    if (onProgress) onProgress({ completed, total: targets.length, failed });
+  }
+  return { translations, failed };
+}
+function parseProductsCsv(text) {
+  const rows=[]; let row=[], cell='', quoted=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i], next=text[i+1];
+    if(ch==='"' && quoted && next==='"'){cell+='"';i++;}
+    else if(ch==='"'){quoted=!quoted;}
+    else if(ch===',' && !quoted){row.push(cell);cell='';}
+    else if((ch==='\n'||ch==='\r') && !quoted){if(ch==='\r'&&next==='\n')i++;row.push(cell);if(row.some(value=>value.trim()))rows.push(row);row=[];cell='';}
+    else cell+=ch;
+  }
+  row.push(cell);if(row.some(value=>value.trim()))rows.push(row);
+  if(rows.length<2) throw new Error('CSV must contain a header row and at least one product row.');
+  const headers=rows.shift().map(value=>value.trim().toLowerCase());
+  return rows.map(values=>Object.fromEntries(headers.map((header,index)=>[header,(values[index]||'').trim()])));
+}
 
 // Country and currency options for the GMX target markets and commonly used destinations.
 // Selecting a country fills its ISO-2 country code and default currency automatically.
@@ -79,6 +129,7 @@ export default function Admin() {
   async function runConfirmedAction(){const action=confirmDialog?.onConfirm;setConfirmDialog(null);if(action)await action();}
   const [productCategoryFilter,setProductCategoryFilter]=useState('All Categories'), [productSearch,setProductSearch]=useState('');
   const [form,setForm]=useState(blank), [photos,setPhotos]=useState([]), [saving,setSaving]=useState(false);
+  const [bulkBusy,setBulkBusy]=useState(false), [bulkProgress,setBulkProgress]=useState('');
   const photoPreviews=useMemo(()=>photos.map(file=>({file,url:URL.createObjectURL(file)})),[photos]);
   useEffect(()=>()=>photoPreviews.forEach(item=>URL.revokeObjectURL(item.url)),[photoPreviews]);
   function selectProductPhotos(fileList){const selected=Array.from(fileList||[]).filter(file=>file.type.startsWith('image/'));setPhotos(prev=>[...prev,...selected]);}
@@ -122,7 +173,7 @@ export default function Admin() {
   function editProduct(p){
     const imgs=Array.isArray(p.images)?p.images.filter(Boolean):[];
     const all=imgs.length?imgs:(p.image?[p.image]:[]);
-    setForm({id:p.id,originalName:p.name||'',name:p.name||'',sku:p.sku||'',slug:p.slug||'',category:collectionForProduct(p),subcategory:p.subcategory||'',description:p.description||'',price:p.price??'',stock:p.stock??0,material:p.material||'',origin:p.origin||'India',image:p.image||all[0]||'',images:all,active:p.active??true,rating:p.rating??'',reviews:p.reviews??0});
+    setForm({id:p.id,originalName:p.name||'',name:p.name||'',sku:p.sku||'',slug:p.slug||'',category:collectionForProduct(p),subcategory:p.subcategory||'',description:p.description||'',translations:p.translations&&typeof p.translations==='object'?p.translations:{},price:p.price??'',stock:p.stock??0,material:p.material||'',origin:p.origin||'India',image:p.image||all[0]||'',images:all,active:p.active??true,rating:p.rating??'',reviews:p.reviews??0});
     setPhotos([]);window.scrollTo(0,0);setActiveTab('products');
   }
   async function saveProduct(e){
@@ -136,11 +187,51 @@ export default function Admin() {
       const allImages=[...existing,...uploaded];
       const primaryImage=allImages[0]||form.image||'';
       const slug=form.slug && form.name.trim()===form.originalName?form.slug:makeSlug(form.name,form.sku);
-      const record={name:form.name.trim(),sku:form.sku.trim()||null,slug,category:form.category,subcategory:form.subcategory.trim()||null,description:form.description.trim()||null,price:Number(form.price),base_currency:'USD',stock:Math.max(0,Number(form.stock)||0),material:form.material.trim()||null,origin:form.origin.trim()||'India',image:primaryImage||null,images:allImages,active:Boolean(form.active),rating:form.rating===''?null:Number(form.rating),reviews:Math.max(0,Number(form.reviews)||0)};
+      const baseProduct={name:form.name.trim(),sku:form.sku.trim()||null,slug,category:form.category,subcategory:form.subcategory.trim()||null,description:form.description.trim()||null,price:Number(form.price),base_currency:'USD',stock:Math.max(0,Number(form.stock)||0),material:form.material.trim()||null,origin:form.origin.trim()||'India',image:primaryImage||null,images:allImages,active:Boolean(form.active),rating:form.rating===''?null:Number(form.rating),reviews:Math.max(0,Number(form.reviews)||0)};
+      setMessage('Generating missing product translations...');
+      const translated=await fillMissingTranslations(baseProduct,form.translations||{});
+      const record={...baseProduct,translations:translated.translations};
+      if(translated.failed) setMessage(`Some translations could not be generated (${translated.failed} field(s)); available translations will still be saved.`);
       const result=form.id?await supabase.from('products').update(record).eq('id',form.id):await supabase.from('products').insert(record);
       if(result.error)throw result.error;
-      setMessage('');showToast(form.id?'Your product updated successfully':'Your product added successfully');setForm({...blank});setPhotos([]);await loadProducts();
+      setMessage('');showToast(translated.failed?`Product saved; ${translated.failed} translation field(s) unavailable`:(form.id?'Your product updated successfully':'Your product added successfully'));setForm({...blank});setPhotos([]);await loadProducts();
     }catch(err){setMessage('Save failed: '+(err.message||'Unknown error'));}finally{setSaving(false);}
+  }
+
+  async function handleBulkCsv(file) {
+    if (!file) return;
+    setBulkBusy(true); setBulkProgress('Reading CSV...');
+    try {
+      const csv = await file.text();
+      const rows = parseProductsCsv(csv);
+      let added=0, skipped=0, failed=0, translationMisses=0;
+      for (let index=0; index<rows.length; index++) {
+        const row=rows[index];
+        const name=row.name || row.product_name || '';
+        const price=Number(row.price);
+        if (!name || row.price==='' || !Number.isFinite(price) || price<0) { skipped++; continue; }
+        const category=categories.find(item=>item.toLowerCase()===String(row.category||'').toLowerCase()) || collectionForProduct({name,category:row.category||'',subcategory:row.subcategory||'',description:row.description||''});
+        const sku=String(row.sku||'').trim();
+        try {
+          if (sku) {
+            const duplicate=await supabase.from('products').select('id').eq('sku',sku).maybeSingle();
+            if (duplicate.error) throw duplicate.error;
+            if (duplicate.data) { skipped++; continue; }
+          }
+          const base={name:name.trim(),sku:sku||null,slug:makeSlug(name,sku),category,subcategory:row.subcategory||null,description:row.description||null,price,base_currency:'USD',stock:Math.max(0,Number(row.stock)||0),material:row.material||null,origin:row.origin||'India',image:row.image||null,images:row.image?[row.image]:[],active:!['false','0','no','hidden'].includes(String(row.active||'true').toLowerCase()),rating:null,reviews:0};
+          setBulkProgress(`Translating ${index+1} of ${rows.length}: ${name}`);
+          const translated=await fillMissingTranslations(base,{});
+          translationMisses+=translated.failed;
+          const {error}=await supabase.from('products').insert({...base,translations:translated.translations});
+          if(error) throw error;
+          added++;
+        } catch(error) { failed++; }
+      }
+      await loadProducts();
+      setBulkProgress(`Bulk upload finished: ${added} added, ${skipped} skipped, ${failed} failed. ${translationMisses} translation field(s) could not be generated.`);
+      showToast(`${added} product(s) uploaded`);
+    } catch(error) { setBulkProgress(`Bulk upload failed: ${error.message||'Invalid CSV'}`); }
+    finally { setBulkBusy(false); }
   }
 
   async function toggleProductArchive(product){
@@ -365,6 +456,17 @@ export default function Admin() {
     </>}
     {activeTab==='customers'&&<section style={s.card}><div style={s.sectionHead}><h2>Customers ({customers.length})</h2><button style={s.secondary} onClick={loadOrders}>REFRESH</button></div>{customers.length===0?<p>No customers with orders yet.</p>:customers.map((c,i)=><article key={`${c.email}-${i}`} style={s.product}><div style={{flex:1}}><b>{c.email}</b><p>{c.country} · {c.orders} order(s) · Last order: {c.lastOrder?new Date(c.lastOrder).toLocaleDateString():'—'}</p></div><b>{money(c.total,'USD')}</b></article>)}</section>}
     {activeTab==='products'&&<>
+      <section style={s.card}>
+        <h2 style={{marginTop:0}}>Bulk Product Upload (CSV)</h2>
+        <p style={{color:'#64748b',fontSize:'13px',lineHeight:1.5}}>Upload multiple products at once. Required columns: <b>name, price</b>. Optional: sku, category, subcategory, description, stock, material, origin, image, active. For images, use a publicly accessible image URL. Existing SKU matches are skipped; existing products are never overwritten.</p>
+        <div style={{display:'flex',gap:'12px',alignItems:'center',flexWrap:'wrap'}}>
+          <input style={{...s.input,maxWidth:'360px'}} type="file" accept=".csv,text/csv" disabled={bulkBusy} onChange={e=>{const file=e.target.files?.[0];if(file)handleBulkCsv(file);e.target.value='';}} />
+          <button type="button" style={s.secondary} disabled={bulkBusy} onClick={()=>{const csv='name,sku,category,subcategory,description,price,stock,material,origin,image,active\nSample Cotton Kurta,GMX-001,Luxury Premium Apparels & Layering,Kurta,Premium cotton kurta,29.99,20,Cotton,India,,true';const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));const a=document.createElement('a');a.href=url;a.download='gmx-product-upload-template.csv';a.click();URL.revokeObjectURL(url);}}>DOWNLOAD CSV TEMPLATE</button>
+        </div>
+        {bulkBusy&&<p style={{color:'#174a8b',fontSize:'13px'}}>{bulkProgress}</p>}
+        {!bulkBusy&&bulkProgress&&<p style={{color:'#475569',fontSize:'13px'}}>{bulkProgress}</p>}
+        <p style={{fontSize:'12px',color:'#9a6b22',marginBottom:0}}>Translation uses the MyMemory free service. It may limit requests or leave some language fields blank; original English product data is still saved.</p>
+      </section>
       <section style={{...s.card,padding:'clamp(16px,2.5vw,28px)'}}>
         <div style={{marginBottom:'20px',paddingBottom:'15px',borderBottom:'1px solid #e8edf4'}}><div style={{fontSize:'12px',fontWeight:800,letterSpacing:'1.4px',color:'#b18435'}}>PRODUCT LISTING</div><h2 style={{margin:'6px 0 4px',fontSize:'22px',color:'#14213d'}}>{form.id?'Edit Product':'Create New Product'}</h2><p style={{margin:0,color:'#64748b',fontSize:'14px'}}>Add clear product photos and complete the details below.</p></div>
         <form onSubmit={saveProduct}>
@@ -383,6 +485,21 @@ export default function Admin() {
             <div style={s.marketTwoCol}><label style={s.marketLabel}>Category<select style={s.marketInput} value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{categories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><label style={s.marketLabel}>Subcategory<input style={s.marketInput} value={form.subcategory} onChange={e=>setForm({...form,subcategory:e.target.value})} placeholder="Enter subcategory"/></label></div>
             <label style={s.marketLabel}>Description<textarea style={{...s.marketInput,minHeight:'110px',resize:'vertical'}} rows="4" value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="Describe the product, features and details..."/></label>
           </div>
+          <details style={{...s.formSection,border:'1px solid #e8edf4',borderRadius:'10px',padding:'14px'}}>
+            <summary style={{cursor:'pointer',fontWeight:800,color:'#172033'}}>🌐 Product translations — enter each language manually</summary>
+            <p style={{fontSize:'13px',color:'#64748b',lineHeight:1.5}}>Translations are saved with this product in Supabase. Add translated name, category, subcategory and description for each language. Empty fields fall back to the original English text.</p>
+            {LANGUAGE_OPTIONS.filter(option=>option.value!=='English').map(option=>{
+              const entry=form.translations?.[option.value]||{};
+              const update=(key,value)=>setForm(prev=>({...prev,translations:{...(prev.translations||{}),[option.value]:{...(prev.translations?.[option.value]||{}),[key]:value}}}));
+              return <div key={option.value} style={{padding:'13px 0',borderTop:'1px solid #e8edf4'}}>
+                <h4 style={{margin:'0 0 9px',fontSize:'14px'}}>{option.label} ({option.code})</h4>
+                <label style={s.marketLabel}>Product Name<input style={s.marketInput} dir={option.dir} value={entry.name||''} onChange={e=>update('name',e.target.value)} placeholder={`Product name in ${option.label}`}/></label>
+                <label style={s.marketLabel}>Category<input style={s.marketInput} dir={option.dir} value={entry.category||''} onChange={e=>update('category',e.target.value)} placeholder={`Category in ${option.label}`}/></label>
+                <label style={s.marketLabel}>Subcategory<input style={s.marketInput} dir={option.dir} value={entry.subcategory||''} onChange={e=>update('subcategory',e.target.value)} placeholder={`Subcategory in ${option.label}`}/></label>
+                <label style={s.marketLabel}>Description<textarea rows="3" style={{...s.marketInput,minHeight:'75px',resize:'vertical'}} dir={option.dir} value={entry.description||''} onChange={e=>update('description',e.target.value)} placeholder={`Description in ${option.label}`}/></label>
+              </div>;
+            })}
+          </details>
           <div style={s.formSection}><h3 style={s.formSectionTitle}>Price & Inventory</h3><div style={s.marketTwoCol}><label style={s.marketLabel}>Price (USD) <span>*</span><input style={s.marketInput} type="number" min="0" step="0.01" value={form.price} onChange={e=>setForm({...form,price:e.target.value})} placeholder="0.00" required/></label><label style={s.marketLabel}>Stock<input style={s.marketInput} type="number" min="0" value={form.stock} onChange={e=>setForm({...form,stock:e.target.value})} placeholder="0"/></label></div></div>
           <div style={s.formSection}><h3 style={s.formSectionTitle}>Product Details</h3><div style={s.marketTwoCol}><label style={s.marketLabel}>Material<input style={s.marketInput} value={form.material} onChange={e=>setForm({...form,material:e.target.value})} placeholder="e.g. Cotton, Silk, Brass"/></label><label style={s.marketLabel}>Origin<input style={s.marketInput} value={form.origin} onChange={e=>setForm({...form,origin:e.target.value})} placeholder="Country of origin"/></label><label style={s.marketLabel}>Rating<input style={s.marketInput} type="number" min="0" max="5" step="0.1" value={form.rating} onChange={e=>setForm({...form,rating:e.target.value})} placeholder="0 to 5"/></label><label style={s.marketLabel}>Reviews Count<input style={s.marketInput} type="number" min="0" value={form.reviews} onChange={e=>setForm({...form,reviews:e.target.value})} placeholder="0"/></label></div></div>
           <label style={s.activeListing}><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> <span><strong>Show product on website</strong><small style={{display:'block',color:'#64748b',marginTop:'3px'}}>Customers can see this product when this option is enabled.</small></span></label>
