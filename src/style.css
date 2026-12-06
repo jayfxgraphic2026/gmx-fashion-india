@@ -6,3 +6,7 @@
 /* Official GMX FASHION INDIA logo — design otherwise unchanged */
 .brand-logo{height:72px;width:auto;max-width:110px;object-fit:contain;display:block}.brand{padding:0}
 @media(max-width:760px){.brand-logo{height:62px;max-width:95px}}
+
+/* Targeted fix: align New Arrivals card action buttons without changing other product grids. */
+.new-arrivals-section .product-card .p-info{min-height:100%;}
+.new-arrivals-section .product-card .card-actions{margin-top:auto;padding-top:12px;}
