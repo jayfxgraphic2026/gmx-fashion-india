@@ -678,7 +678,40 @@ header{position:sticky!important;top:0!important;z-index:1201!important;backgrou
   <style>{'@keyframes gmxDrawerIn{from{transform:translateX(-100%);opacity:.7}to{transform:translateX(0);opacity:1}}'}</style>
  </div>}
 
- {page==='home'&&<><section className="hero"><div className="hero-copy"><div className="eyebrow">A WORLD OF INDIAN CRAFT & CULTURE</div><h1>INDIA'S HERITAGE.<br/><em>THE WORLD'S</em><br/>DESTINATION.</h1><p>Discover premium Indian fashion, traditional jewellery, spiritual essentials and lifestyle products — thoughtfully brought to customers worldwide.</p><div className="hero-buttons"><button className="solid gmx-animated" disabled={loadingAction==='shop-collection'} onClick={()=>runAction('shop-collection',()=>{setCat('All Collections');setPage('shop')})}>{actionSpinner('shop-collection')}SHOP COLLECTION <ArrowRight size={17}/></button><button className="light-btn gmx-animated" disabled={loadingAction==='explore-wholesale'} onClick={()=>runAction('explore-wholesale',()=>setPage('wholesale'))}>{actionSpinner('explore-wholesale')}EXPLORE WHOLESALE</button></div><div className="hero-foot">CURATED IN INDIA <span/> MADE FOR THE WORLD</div></div><div className="hero-art"><div className="art-label">THE INDIA EDIT <b>01 / 06</b></div><div className="art-circle"></div><img src={catalog[0]?.image || seed[0]?.image || ''} alt="Indian fashion collection"/><div className="art-note">CRAFTED STORIES<br/><b>TRAVEL FURTHER.</b></div></div></section>
+ {page==='home'&&<><section className="hero gmx-premium-hero"><div className="hero-copy gmx-premium-copy"><div className="eyebrow">A WORLD OF INDIAN CRAFT & CULTURE</div><h1>INDIA'S HERITAGE.<br/><em>THE WORLD'S</em><br/>DESTINATION.</h1><p>Discover premium Indian fashion, traditional jewellery, spiritual essentials and lifestyle products — thoughtfully brought to customers worldwide.</p><div className="hero-buttons"><button className="solid gmx-animated" disabled={loadingAction==='shop-collection'} onClick={()=>runAction('shop-collection',()=>{setCat('All Collections');setPage('shop')})}>{actionSpinner('shop-collection')}SHOP COLLECTION <ArrowRight size={17}/></button><button className="light-btn gmx-animated" disabled={loadingAction==='explore-wholesale'} onClick={()=>runAction('explore-wholesale',()=>setPage('wholesale'))}>{actionSpinner('explore-wholesale')}EXPLORE WHOLESALE</button></div><div className="hero-foot">CURATED IN INDIA <span/> MADE FOR THE WORLD</div></div><div className="hero-art"><div className="art-label">THE INDIA EDIT <b>01 / 06</b></div><div className="art-circle"></div><img src={catalog[0]?.image || seed[0]?.image || ''} alt="Indian fashion collection"/><div className="art-note">CRAFTED STORIES<br/><b>TRAVEL FURTHER.</b></div></div></section>
+ <style>{`
+ .hero.gmx-premium-hero{position:relative;isolation:isolate;min-height:570px;padding-top:68px;padding-bottom:68px;background:radial-gradient(ellipse at 78% 46%,rgba(220,188,130,.20),transparent 34%),linear-gradient(115deg,#fbf7f0 0%,#fffdf9 48%,#f7eee9 100%);border-bottom:1px solid #e8dccb}
+ .hero.gmx-premium-hero:before{content:"";position:absolute;inset:22px 2.5%;border:1px solid rgba(174,139,88,.24);pointer-events:none;z-index:-1}
+ .hero.gmx-premium-hero .gmx-premium-copy{max-width:610px;padding:18px 0 18px 2px}
+ .hero.gmx-premium-hero .eyebrow{display:inline-flex;align-items:center;gap:12px;color:#9b7745;font-size:9px;letter-spacing:3px}
+ .hero.gmx-premium-hero .eyebrow:before{content:"";width:34px;height:1px;background:#b99660}
+ .hero.gmx-premium-hero h1{font-size:clamp(48px,5.3vw,76px);line-height:1.04;letter-spacing:-1.9px;color:#211b20;margin:25px 0 21px}
+ .hero.gmx-premium-hero h1 em{color:#a77c45;font-style:italic}
+ .hero.gmx-premium-hero .hero-copy>p{max-width:490px;color:#71665c;font-size:13px;line-height:1.95}
+ .hero.gmx-premium-hero .hero-buttons{margin-top:32px;gap:14px}
+ .hero.gmx-premium-hero .hero-buttons .solid{background:#211b20;border:1px solid #211b20;border-radius:2px;padding:15px 23px;letter-spacing:1.1px}
+ .hero.gmx-premium-hero .hero-buttons .solid:hover{background:#9b7745;border-color:#9b7745}
+ .hero.gmx-premium-hero .hero-buttons .light-btn{border:1px solid #b99660;border-radius:2px;background:transparent;color:#6f5434;padding:15px 23px;letter-spacing:1px}
+ .hero.gmx-premium-hero .hero-foot{font-size:8px;letter-spacing:2px;color:#8b765d;margin-top:43px}
+ .hero.gmx-premium-hero .hero-foot span{background:#b99660}
+ .hero.gmx-premium-hero .hero-art{min-height:420px}
+ .hero.gmx-premium-hero .hero-art img{width:64%;height:415px;object-fit:cover;border-radius:46% 46% 3px 3px;box-shadow:0 25px 65px rgba(48,34,22,.17);border:7px solid rgba(255,255,255,.78);outline:1px solid rgba(185,150,96,.42);outline-offset:5px}
+ .hero.gmx-premium-hero .art-circle{width:410px;height:410px;right:7%;top:2%;background:linear-gradient(145deg,#ead8b7,#c6a36e);opacity:.62}
+ .hero.gmx-premium-hero .art-label,.hero.gmx-premium-hero .art-note{border:1px solid rgba(185,150,96,.35);box-shadow:0 12px 35px rgba(43,31,23,.09);letter-spacing:1.4px;color:#6d573a}
+ .hero.gmx-premium-hero .art-label b,.hero.gmx-premium-hero .art-note b{color:#a77c45}
+ @media(max-width:760px){
+  .hero.gmx-premium-hero{padding:38px 7% 20px;min-height:auto}
+  .hero.gmx-premium-hero:before{inset:12px 3%}
+  .hero.gmx-premium-hero .gmx-premium-copy{padding:12px 0}
+  .hero.gmx-premium-hero h1{font-size:clamp(39px,10vw,49px);line-height:1.04;margin:18px 0}
+  .hero.gmx-premium-hero .hero-copy>p{font-size:12px;line-height:1.8}
+  .hero.gmx-premium-hero .hero-buttons{margin-top:23px}
+  .hero.gmx-premium-hero .hero-art{min-height:300px}
+  .hero.gmx-premium-hero .hero-art img{height:275px;width:65%;border-width:5px}
+  .hero.gmx-premium-hero .art-circle{width:285px;height:285px;right:7%}
+  .hero.gmx-premium-hero .hero-foot{margin-top:25px}
+ }
+ `}</style>
  <div className="trust-strip"><span><Truck/> International shipping support</span><span><ShieldCheck/> Secure shopping experience</span><span><Package/> Carefully selected collections</span><span><Globe/> Made in India, for the world</span></div>
  <section className="section"><div className="section-head"><div><label>FIND YOUR NEXT FAVOURITE</label><h2>Shop by <i>collection</i></h2></div><button className="text-link" onClick={()=>setPage('shop')}>VIEW ALL COLLECTIONS <ArrowRight size={16}/></button></div><div className="category-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:'26px 18px',alignItems:'start'}}>{cats.slice(1).map(c=><button key={c} className="category-tile" onClick={()=>openCategory(c)} style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'flex-start',gap:12,width:'100%',minWidth:0,padding:'10px 7px 12px',border:'1px solid rgba(216,179,106,.42)',borderRadius:18,background:'linear-gradient(180deg,#fffdf9 0%,#fff7f8 100%)',boxShadow:'0 7px 22px rgba(35,25,12,.08)',cursor:'pointer',textAlign:'center',boxSizing:'border-box',overflow:'visible'}}><img src={CATEGORY_THUMBNAILS[c]} alt={c} loading="lazy" style={{position:'static',display:'block',flex:'0 0 auto',width:'clamp(112px, 15vw, 164px)',height:'clamp(112px, 15vw, 164px)',maxWidth:'100%',aspectRatio:'1 / 1',objectFit:'cover',objectPosition:'center',borderRadius:'50%',border:'4px solid #d8b36a',outline:'3px solid rgba(216,179,106,.20)',boxShadow:'0 9px 24px rgba(35,25,12,.22),0 0 0 5px rgba(255,255,255,.92)',background:'#fff'}}/><span className="gmx-category-name">{c}</span></button>)}</div></section>
  <section className="section tinted new-arrivals-section"><div className="section-head"><div><label>FRESH FROM OUR CURATION</label><h2>New <i>arrivals</i></h2></div><button className="text-link" onClick={()=>setPage('shop')}>SHOP NEW ARRIVALS →</button></div>{cards(catalog.slice(0,4),true)}</section>
