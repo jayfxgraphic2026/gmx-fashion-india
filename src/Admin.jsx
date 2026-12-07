@@ -140,7 +140,8 @@ export default function Admin() {
       const primaryImage=allImages[0]||form.image||'';
       const slug=form.slug && form.name.trim()===form.originalName?form.slug:makeSlug(form.name,form.sku);
       const baseProduct={name:form.name.trim(),sku:form.sku.trim()||null,slug,category:form.category,subcategory:form.subcategory.trim()||null,description:form.description.trim()||null,price:parsedPrice,base_currency:'USD',stock:Math.max(0,Number(form.stock)||0),material:form.material.trim()||null,origin:form.origin.trim()||'India',image:primaryImage||null,images:allImages,active:Boolean(form.active),rating:form.rating===''?null:Number(form.rating),reviews:Math.max(0,Number(form.reviews)||0)};
-      const record={...baseProduct,translations:form.translations||{}};
+      // Do not send translations: the current Supabase products table has no translations column.
+      const record=baseProduct;
       const result=form.id?await supabase.from('products').update(record).eq('id',form.id):await supabase.from('products').insert(record);
       if(result.error)throw result.error;
       setMessage('');showToast(form.id?'Your product updated successfully':'Your product added successfully');setForm({...blank});setPhotos([]);await loadProducts();
