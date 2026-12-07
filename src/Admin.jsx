@@ -95,7 +95,7 @@ export default function Admin() {
   async function runConfirmedAction(){const action=confirmDialog?.onConfirm;setConfirmDialog(null);if(action)await action();}
   const [productCategoryFilter,setProductCategoryFilter]=useState('All Categories'), [productSearch,setProductSearch]=useState('');
   const [form,setForm]=useState(blank), [photos,setPhotos]=useState([]), [saving,setSaving]=useState(false);
-  const [bulkBusy,setBulkBusy]=useState(false), [bulkProgress,setBulkProgress]=useState(''), [bulkImageFiles,setBulkImageFiles]=useState([]), [bulkCsvFile,setBulkCsvFile]=useState(null);
+  const [bulkBusy,setBulkBusy]=useState(false), [bulkProgress,setBulkProgress]=useState(''), [bulkImageFiles,setBulkImageFiles]=useState([]), [bulkCsvFile,setBulkCsvFile]=useState(null), [bulkErrors,setBulkErrors]=useState([]);
   const photoPreviews=useMemo(()=>photos.map(file=>({file,url:URL.createObjectURL(file)})),[photos]);
   useEffect(()=>()=>photoPreviews.forEach(item=>URL.revokeObjectURL(item.url)),[photoPreviews]);
   function selectProductPhotos(fileList){const selected=Array.from(fileList||[]).filter(file=>file.type.startsWith('image/'));setPhotos(prev=>[...prev,...selected]);}
@@ -176,42 +176,58 @@ export default function Admin() {
   }
   async function handleBulkCsv(file, imageFiles = bulkImageFiles) {
     if (!file) return;
-    setBulkBusy(true); setBulkProgress('Reading CSV...');
+    setBulkBusy(true); setBulkErrors([]); setBulkProgress('Reading CSV...');
     try {
       const csv = await file.text();
       const rows = parseProductsCsv(csv);
-      let added=0, skipped=0, failed=0, invalidRows=0, duplicateRows=0;
+      let added=0, skipped=0, failed=0, invalidRows=0, duplicateRows=0, imagesMatched=0;
+      const rowErrors=[];
       for (let index=0; index<rows.length; index++) {
         const row=rows[index];
-        const name=String(row.name || row.product_name || '').trim();
-        // INDU ROOPA catalogue uses 'Product Name', 'Catalogue SKU', 'Product Category',
-        // and 'Image File' headers. This batch was explicitly requested at USD 0.
-        const categoryValue=row.category || row.product_category || '';
-        const category=categories.find(item=>item.toLowerCase()===String(categoryValue).toLowerCase()) || collectionForProduct({name,category:categoryValue,subcategory:row.subcategory||'',description:row.description||''});
-        const sku=String(row.sku || row.catalogue_sku || '').trim();
-        const price=0; // User requested all imported products to have price 0.
+        // Accept both the catalogue's original headings and common alternate CSV headings.
+        const value=(...keys)=>{
+          for(const key of keys){const v=row[key];if(v!==undefined&&v!==null&&String(v).trim()!=='')return String(v).trim();}
+          return '';
+        };
+        const name=value('name','product_name','title');
+        const sku=value('sku','catalogue_sku','product_sku');
+        const categoryValue=value('category','product_category');
+        const subcategory=value('subcategory','product_subcategory');
+        const description=value('description','product_description');
+        const material=value('material','product_material');
+        const imageReference=value('image','image_file','image_filename','product_image');
+        if(!name){skipped++;invalidRows++;continue;}
         try {
           if (sku) {
             const duplicate=await supabase.from('products').select('id').eq('sku',sku).maybeSingle();
-            if (duplicate.error) throw duplicate.error;
+            if (duplicate.error) throw new Error(`SKU check failed: ${duplicate.error.message}`);
             if (duplicate.data) { skipped++; duplicateRows++; continue; }
           }
-          const matchedImages=imagesForBulkRow({...row,image:row.image || row.image_file || ''},name,sku,imageFiles);
+          const category=categories.find(item=>item.toLowerCase()===categoryValue.toLowerCase()) || collectionForProduct({name,category:categoryValue,subcategory,description});
+          const matchedImages=imagesForBulkRow({...row,image:imageReference},name,sku,imageFiles);
+          imagesMatched+=matchedImages.matched.length;
           let uploadedImageUrls=[];
           if(matchedImages.matched.length){
             setBulkProgress(`Uploading images ${index+1} of ${rows.length}: ${name}`);
             uploadedImageUrls=await uploadImages(matchedImages.matched,`bulk-${sku||makeSlug(name,'')}`);
           }
           const allProductImages=[...(matchedImages.explicit?[matchedImages.explicit]:[]),...uploadedImageUrls];
-          const base={name:name.trim(),sku:sku||null,slug:makeSlug(name,sku),category,subcategory:row.subcategory||null,description:row.description||null,price,base_currency:'USD',stock:Math.max(0,Number(row.stock)||0),material:row.material||null,origin:row.origin||'India',image:allProductImages[0]||null,images:allProductImages,active:!['false','0','no','hidden'].includes(String(row.active||'true').toLowerCase()),rating:null,reviews:0};
+          const base={name,sku:sku||null,slug:makeSlug(name,sku),category,subcategory:subcategory||null,description:description||null,price:0,base_currency:'USD',stock:Math.max(0,Number(value('stock','quantity'))||0),material:material||null,origin:value('origin','country_of_origin')||'India',image:allProductImages[0]||null,images:allProductImages,active:!['false','0','no','hidden'].includes(value('active','status','true').toLowerCase()),rating:null,reviews:0};
           setBulkProgress(`Saving product ${index+1} of ${rows.length}: ${name}`);
           const {error}=await supabase.from('products').insert({...base,translations:{}});
-          if(error) throw error;
+          if(error) throw new Error(`Database insert failed: ${error.message}${error.code?` (code ${error.code})`:''}`);
           added++;
-        } catch(error) { failed++; console.error('Bulk product row failed:', {row,error}); }
+        } catch(error) {
+          failed++;
+          const detail=`Row ${index+2} — ${name || '(name missing)'}${sku?` [${sku}]`:''}: ${error?.message||'Unknown error'}`;
+          rowErrors.push(detail);
+          console.error('Bulk product row failed:', {row,error});
+        }
       }
       await loadProducts();
-      setBulkProgress(`Bulk upload finished: ${added} added, ${skipped} skipped, ${failed} failed.\nSkipped because required name/price is missing or invalid: ${invalidRows}.\nSkipped because SKU already exists: ${duplicateRows}.`);
+      setBulkErrors(rowErrors.slice(0,12));
+      const more=rowErrors.length>12?`\n...and ${rowErrors.length-12} more error(s).`:'';
+      setBulkProgress(`Bulk upload finished: ${added} added, ${skipped} skipped, ${failed} failed.\nSkipped because product name is missing: ${invalidRows}.\nSkipped because SKU already exists: ${duplicateRows}.\nImages matched from selected folder: ${imagesMatched}.${more}`);
       showToast(`${added} product(s) uploaded`);
     } catch(error) { setBulkProgress(`Bulk upload failed: ${error.message||'Invalid CSV'}`); }
     finally { setBulkBusy(false); }
@@ -454,7 +470,7 @@ export default function Admin() {
           <button type="button" disabled={bulkBusy||!bulkCsvFile} style={{...s.button,width:'100%',opacity:(bulkBusy||!bulkCsvFile)?0.55:1,cursor:(bulkBusy||!bulkCsvFile)?'not-allowed':'pointer'}} onClick={()=>handleBulkCsv(bulkCsvFile,bulkImageFiles)}>{bulkBusy?'UPLOADING PRODUCTS...':'START UPLOAD'}</button>
         </div>
         {bulkBusy&&<p style={{color:'#174a8b',fontSize:'13px'}}>{bulkProgress}</p>}
-        {!bulkBusy&&bulkProgress&&<p style={{color:'#475569',fontSize:'13px',whiteSpace:'pre-wrap'}}>{bulkProgress}</p>}
+        {!bulkBusy&&bulkProgress&&<p style={{color:'#475569',fontSize:'13px',whiteSpace:'pre-wrap'}}>{bulkProgress}</p>}{!bulkBusy&&bulkErrors.length>0&&<div style={{marginTop:'10px',padding:'12px',border:'1px solid #fecaca',borderRadius:'10px',background:'#fff7f7',color:'#991b1b',fontSize:'12px'}}><b>First {bulkErrors.length} row error(s):</b>{bulkErrors.map((item,i)=><p key={i} style={{margin:'6px 0 0',whiteSpace:'pre-wrap'}}>{item}</p>)}</div>}
         <p style={{fontSize:'12px',color:'#9a6b22',marginBottom:0}}>Images must be named with the matching Product SKU or Product Name (for example GMX-001.jpg or Brass-Diya.jpg). Product language selection is available on the storefront.</p>
       </section>
       <section style={{...s.card,padding:'clamp(16px,2.5vw,28px)'}}>
