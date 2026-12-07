@@ -568,6 +568,43 @@ header{position:sticky!important;top:0!important;z-index:1201!important;backgrou
 @media(min-width:1101px){.category-page-enter .product-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:24px 18px!important}.category-page-enter .shop-page .product-card .p-name{font-size:15px!important}.category-page-enter .product-card .photo{aspect-ratio:1/1!important}}
 @media(min-width:760px) and (max-width:1100px){.category-page-enter .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:20px 14px!important}}
 @media(max-width:600px){.category-page-enter .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.category-page-enter .shop-page .product-card .p-name{font-size:13px!important;line-height:1.28!important;min-height:2.56em!important;max-height:2.56em!important}.category-page-enter .card-actions{flex-direction:column!important;gap:6px!important}.category-page-enter .card-actions button{width:100%!important;min-height:36px!important;font-size:11px!important;padding:7px 8px!important}.category-stickybar{gap:8px!important}.category-stickybar .category-sticky-title{padding-right:0!important}.toast{top:50%!important;bottom:auto!important;padding:12px 15px!important;font-size:13px!important}}
+
+/* New Arrivals only: force a real image viewport (the shared .photo button was collapsing to 2px). */
+.new-arrivals-section .product-card > button.photo {
+  display: block !important;
+  position: relative !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  height: clamp(145px, 22vw, 260px) !important;
+  min-height: 145px !important;
+  max-height: 260px !important;
+  aspect-ratio: 1 / 1 !important;
+  box-sizing: border-box !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  line-height: 0 !important;
+  background: #fff !important;
+}
+.new-arrivals-section .product-card > button.photo > img {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  background: #fff !important;
+}
+@media (max-width: 600px) {
+  .new-arrivals-section .product-card > button.photo {
+    height: 145px !important;
+    min-height: 145px !important;
+  }
+}
+
 `}</style>
  {!isCategoryView && <header><div className="head-top"><button className="hamb" aria-label="Open menu" onClick={()=>setMobile(true)} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flex:'0 0 44px',width:44,height:44,cursor:'pointer'}}><Menu/></button><button className="brand" onClick={()=>{setPage('home');setCat('All Collections')}} style={{display:"flex",alignItems:"center",justifyContent:"center",flex:"0 0 auto",width:"clamp(92px, 10vw, 132px)",height:"88px",padding:0,border:0,background:"transparent"}}><img className="brand-logo" src={gmxHeaderLogo} alt="GMX INDU ROPA TRADING" style={{display:"block",width:"100%",height:"86px",maxWidth:"100%",objectFit:"contain"}}/></button><div className="search"><Search size={19}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage('shop')}} placeholder="Search fashion, jewellery, spiritual essentials..."/><button onClick={()=>setPage('shop')}>SEARCH</button></div><div className="head-tools"><select value={country} onChange={e=>{setCountryManuallySelected(true);setCountry(e.target.value)}} aria-label="Currency">{countries.map(c=><option value={c[1]}>{c[0]} · {c[1]}</option>)}</select><select value={lang} onChange={e=>{setLang(e.target.value);try{localStorage.setItem('gmxLanguageManual','1');}catch{}}} aria-label="Language">{LANGUAGE_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><button onClick={()=>setPage('account')}><User/><span>Account</span></button><button onClick={()=>setPage('wishlist')}><Heart/><span>Wishlist</span><i>{wish.length}</i></button><button className="header-cart-button" onClick={()=>setCartOpen(true)}><ShoppingBag/><span>Bag</span><i key={count} aria-live="polite" className="gmx-cart-count-pop">{count}</i></button></div></div>
  </header>}
@@ -597,7 +634,7 @@ header{position:sticky!important;top:0!important;z-index:1201!important;backgrou
  {page==='home'&&<><section className="hero"><div className="hero-copy"><div className="eyebrow">A WORLD OF INDIAN CRAFT & CULTURE</div><h1>INDIA'S HERITAGE.<br/><em>THE WORLD'S</em><br/>DESTINATION.</h1><p>Discover premium Indian fashion, traditional jewellery, spiritual essentials and lifestyle products — thoughtfully brought to customers worldwide.</p><div className="hero-buttons"><button className="solid gmx-animated" disabled={loadingAction==='shop-collection'} onClick={()=>runAction('shop-collection',()=>{setCat('All Collections');setPage('shop')})}>{actionSpinner('shop-collection')}SHOP COLLECTION <ArrowRight size={17}/></button><button className="light-btn gmx-animated" disabled={loadingAction==='explore-wholesale'} onClick={()=>runAction('explore-wholesale',()=>setPage('wholesale'))}>{actionSpinner('explore-wholesale')}EXPLORE WHOLESALE</button></div><div className="hero-foot">CURATED IN INDIA <span/> MADE FOR THE WORLD</div></div><div className="hero-art"><div className="art-label">THE INDIA EDIT <b>01 / 06</b></div><div className="art-circle"></div><img src={catalog[0]?.image || seed[0]?.image || ''} alt="Indian fashion collection"/><div className="art-note">CRAFTED STORIES<br/><b>TRAVEL FURTHER.</b></div></div></section>
  <div className="trust-strip"><span><Truck/> International shipping support</span><span><ShieldCheck/> Secure shopping experience</span><span><Package/> Carefully selected collections</span><span><Globe/> Made in India, for the world</span></div>
  <section className="section"><div className="section-head"><div><label>FIND YOUR NEXT FAVOURITE</label><h2>Shop by <i>collection</i></h2></div><button className="text-link" onClick={()=>setPage('shop')}>VIEW ALL COLLECTIONS <ArrowRight size={16}/></button></div><div className="category-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:'26px 18px',alignItems:'start'}}>{cats.slice(1).map(c=><button key={c} className="category-tile" onClick={()=>openCategory(c)} style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'flex-start',gap:12,width:'100%',minWidth:0,padding:'10px 7px 12px',border:'1px solid rgba(216,179,106,.42)',borderRadius:18,background:'linear-gradient(180deg,#fffdf9 0%,#fff7f8 100%)',boxShadow:'0 7px 22px rgba(35,25,12,.08)',cursor:'pointer',textAlign:'center',boxSizing:'border-box',overflow:'visible'}}><img src={CATEGORY_THUMBNAILS[c]} alt={c} loading="lazy" style={{position:'static',display:'block',flex:'0 0 auto',width:'clamp(112px, 15vw, 164px)',height:'clamp(112px, 15vw, 164px)',maxWidth:'100%',aspectRatio:'1 / 1',objectFit:'cover',objectPosition:'center',borderRadius:'50%',border:'4px solid #d8b36a',outline:'3px solid rgba(216,179,106,.20)',boxShadow:'0 9px 24px rgba(35,25,12,.22),0 0 0 5px rgba(255,255,255,.92)',background:'#fff'}}/><span className="gmx-category-name">{c}</span></button>)}</div></section>
- <section className="section tinted new-arrivals-section"><div className="section-head"><div><label>FRESH FROM OUR CURATION</label><h2>New <i>arrivals</i></h2></div><button className="text-link" onClick={()=>setPage('shop')}>SHOP NEW ARRIVALS →</button></div>{cards(catalog.slice(0,4))}</section>
+ <section className="section tinted new-arrivals-section"><div className="section-head"><div><label>FRESH FROM OUR CURATION</label><h2>New <i>arrivals</i></h2></div><button className="text-link" onClick={()=>setPage('shop')}>SHOP NEW ARRIVALS →</button></div>{cards(catalog.slice(0,4),true)}</section>
  <section className="editorial"><div><label>THE ART OF INDIAN LIVING</label><h2>Tradition, with<br/><i>a world view.</i></h2><p>From expressive ethnic wear to meaningful spiritual essentials, discover pieces that carry the warmth and artistry of India.</p><button className="solid" onClick={()=>openCategory('Spiritual & Puja Essentials')}>DISCOVER THE EDIT <ArrowRight size={16}/></button></div><img src={catalog[10]?.image || seed[10]?.image || ''}/></section>
  <section className="section"><div className="section-head"><div><label>OUR MOST-LOVED PICKS</label><h2>Customer <i>favourites</i></h2></div><button className="text-link" onClick={()=>setPage('shop')}>EXPLORE ALL →</button></div>{cards(catalog.slice(8,12))}</section>
  <section className="wholesale-band"><div><label>FOR RETAILERS · BOUTIQUES · DISTRIBUTORS</label><h2>Bring the best of India<br/>to your <i>market.</i></h2><p>Build a sourcing relationship with GMX INDU ROPA TRADING.</p></div><button className="light-btn" onClick={()=>setPage('wholesale')}>BECOME A BUSINESS PARTNER <ArrowRight/></button></section>
