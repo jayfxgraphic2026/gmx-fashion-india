@@ -65,7 +65,7 @@ function collectionForProduct(p){
 }
 function normalizeProduct(p){return {...p,category:collectionForProduct(p)};}
 function productImageCandidates(product){
- const raw=[product?.image,product?.image_url,product?.imageUrl,product?.images,product?.image_urls,product?.imageUrls];
+ const raw=[product?.images,product?.image,product?.image_url,product?.imageUrl,product?.image_urls,product?.imageUrls];
  const urls=[];
  for(const value of raw){
   if(Array.isArray(value))urls.push(...value);
@@ -75,7 +75,7 @@ function productImageCandidates(product){
    else urls.push(text);
   }
  }
- return [...new Set(urls.filter(value=>typeof value==='string'&&/^https?:\/\//i.test(value.trim())).map(value=>value.trim()))];
+ return [...new Set(urls.filter(value=>typeof value==='string'&&value.trim()).map(value=>value.trim()))];
 }
 function localizedProduct(product, language){const entry=product?.translations?.[language]||{};return {...product,name:entry.name||product.name,description:entry.description||product.description,category:entry.category||product.category,subcategory:entry.subcategory||product.subcategory};}
 const collectionDescription=(name)=>COLLECTIONS.find(c=>c.name===name)?.description||'Explore the complete GMX INDU ROPA TRADING collection.';
