@@ -604,6 +604,23 @@ header{position:sticky!important;top:0!important;z-index:1201!important;backgrou
     min-height: 145px !important;
   }
 }
+/* New Arrivals only: keep purchase buttons directly below product details. */
+.new-arrivals-section .product-grid {
+  align-items: start !important;
+}
+.new-arrivals-section .product-card {
+  height: auto !important;
+  min-height: 0 !important;
+  align-self: start !important;
+}
+.new-arrivals-section .product-card > .p-info {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+}
+.new-arrivals-section .product-card > .p-info > .card-actions {
+  margin-top: 12px !important;
+  padding-top: 0 !important;
+}
 
 `}</style>
  {!isCategoryView && <header><div className="head-top"><button className="hamb" aria-label="Open menu" onClick={()=>setMobile(true)} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flex:'0 0 44px',width:44,height:44,cursor:'pointer'}}><Menu/></button><button className="brand" onClick={()=>{setPage('home');setCat('All Collections')}} style={{display:"flex",alignItems:"center",justifyContent:"center",flex:"0 0 auto",width:"clamp(92px, 10vw, 132px)",height:"88px",padding:0,border:0,background:"transparent"}}><img className="brand-logo" src={gmxHeaderLogo} alt="GMX INDU ROPA TRADING" style={{display:"block",width:"100%",height:"86px",maxWidth:"100%",objectFit:"contain"}}/></button><div className="search"><Search size={19}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage('shop')}} placeholder="Search fashion, jewellery, spiritual essentials..."/><button onClick={()=>setPage('shop')}>SEARCH</button></div><div className="head-tools"><select value={country} onChange={e=>{setCountryManuallySelected(true);setCountry(e.target.value)}} aria-label="Currency">{countries.map(c=><option value={c[1]}>{c[0]} · {c[1]}</option>)}</select><select value={lang} onChange={e=>{setLang(e.target.value);try{localStorage.setItem('gmxLanguageManual','1');}catch{}}} aria-label="Language">{LANGUAGE_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><button onClick={()=>setPage('account')}><User/><span>Account</span></button><button onClick={()=>setPage('wishlist')}><Heart/><span>Wishlist</span><i>{wish.length}</i></button><button className="header-cart-button" onClick={()=>setCartOpen(true)}><ShoppingBag/><span>Bag</span><i key={count} aria-live="polite" className="gmx-cart-count-pop">{count}</i></button></div></div>
