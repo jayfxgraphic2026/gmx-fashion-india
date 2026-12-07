@@ -214,7 +214,7 @@ export default function Admin() {
           const allProductImages=[...(matchedImages.explicit?[matchedImages.explicit]:[]),...uploadedImageUrls];
           const base={name,sku:sku||null,slug:makeSlug(name,sku),category,subcategory:subcategory||null,description:description||null,price:0,base_currency:'USD',stock:Math.max(0,Number(value('stock','quantity'))||0),material:material||null,origin:value('origin','country_of_origin')||'India',image:allProductImages[0]||null,images:allProductImages,active:!['false','0','no','hidden'].includes(value('active','status','true').toLowerCase()),rating:null,reviews:0};
           setBulkProgress(`Saving product ${index+1} of ${rows.length}: ${name}`);
-          const {error}=await supabase.from('products').insert({...base,translations:{}});
+          const {error}=await supabase.from('products').insert(base);
           if(error) throw new Error(`Database insert failed: ${error.message}${error.code?` (code ${error.code})`:''}`);
           added++;
         } catch(error) {
