@@ -435,7 +435,7 @@ export default function App(){
   cartFlightTimers.current.push(timer);
  }
  function persistCart(v){const next=normalizeCartItems(v);try{localStorage.setItem('gmxCart',JSON.stringify(next));}catch(error){console.error('Cart could not be saved locally:',error);}setItems(next);window.dispatchEvent(new Event('gmx-cart-updated'));} function add(p,q=1,variant=null,sourceElement=null){animateCartFlight({...p,variantImage:variant?.image_url||p.variantImage},sourceElement);const key=String(variant?.id||'base'),amount=Math.max(1,Number(q)||1);let old=[];try{old=normalizeCartItems(JSON.parse(localStorage.getItem('gmxCart')||'[]'));}catch{old=normalizeCartItems(items);}const idx=old.findIndex(x=>String(x.id)===String(p.id)&&String(x.variantId||'base')===key);const next=idx>=0?old.map((x,i)=>i===idx?{...x,qty:(Number(x.qty)||1)+amount}:x):[...old,{...p,qty:amount,variantId:variant?.id||null,variantSize:variant?.size||'',variantColor:variant?.color||'',variantSku:variant?.sku||'',variantStock:variant?.stock??null,variantImage:variant?.image_url||''}];try{localStorage.setItem('gmxCart',JSON.stringify(next));}catch(error){console.error('Cart could not be saved locally:',error);}setItems(next);window.dispatchEvent(new Event('gmx-cart-updated'));showNotice(`${p.name} added to your bag`)}
- function toggleWish(p){const alreadySaved=wish.includes(p.id);let v=alreadySaved?wish.filter(x=>x!==p.id):[...wish,p.id];setWish(v);localStorage.gmxWish=JSON.stringify(v);showNotice(alreadySaved?'Removed from wishlist':'Added to wishlist')}
+ function toggleWish(p){const productId=String(p.id);const alreadySaved=wish.some(id=>String(id)===productId);const next=alreadySaved?wish.filter(id=>String(id)!==productId):[...wish,p.id];setWish(next);try{localStorage.setItem('gmxWish',JSON.stringify(next));}catch(error){console.error('Wishlist could not be saved locally:',error);}showNotice(alreadySaved?'Removed from wishlist':'Added to wishlist')}
  async function openProduct(p){setActive(localizedProduct(p,lang));setActiveImageIndex(0);setQty(1);setActiveVariants([]);setSelectedSize('');setSelectedColor('');if(needsVariants(p)){setVariantLoading(true);const {data,error}=await supabase.from('product_variants').select('*').eq('product_id',p.id).eq('active',true).order('size');if(!error&&Array.isArray(data)){setActiveVariants(data);if(data.length){setSelectedSize(data[0].size);setSelectedColor(data[0].color);}}else if(error){console.error('Variant load failed:',error.message);setNotice('Size & Colour options could not be loaded.');}setVariantLoading(false);}}
  const activeImages=active?[...new Set([...(Array.isArray(active.images)?active.images:[]),active.image].filter(x=>typeof x==='string'&&x.trim()))]:[];
  const wa='https://wa.me/525650129293';
@@ -604,26 +604,56 @@ header{position:sticky!important;top:0!important;z-index:1201!important;backgrou
     min-height: 145px !important;
   }
 }
-/* New Arrivals only: keep purchase buttons directly below product details. */
+/* New Arrivals only: equal-height cards keep both purchase buttons on one baseline. */
 .new-arrivals-section .product-grid {
-  align-items: start !important;
+  align-items: stretch !important;
+  grid-auto-rows: 1fr !important;
 }
 .new-arrivals-section .product-card {
-  height: auto !important;
+  height: 100% !important;
   min-height: 0 !important;
-  align-self: start !important;
+  align-self: stretch !important;
 }
 .new-arrivals-section .product-card > .p-info {
-  flex: 0 0 auto !important;
+  display: flex !important;
+  flex: 1 1 auto !important;
   min-height: 0 !important;
 }
+.new-arrivals-section .product-card > .p-info > small {
+  display: block !important;
+  min-height: 2.4em !important;
+  line-height: 1.2 !important;
+}
+.new-arrivals-section .product-card > .p-info > .p-name {
+  min-height: 2.56em !important;
+  max-height: 2.56em !important;
+  overflow: hidden !important;
+}
+.new-arrivals-section .product-card > .p-info > .rating {
+  min-height: 20px !important;
+}
 .new-arrivals-section .product-card > .p-info > .card-actions {
-  margin-top: 12px !important;
-  padding-top: 0 !important;
+  margin-top: auto !important;
+  padding-top: 12px !important;
+}
+.gmx-wish-count-pop {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transform-origin: center !important;
+  animation: gmxWishCountPop .28s cubic-bezier(.2,.8,.2,1) both !important;
+}
+@keyframes gmxWishCountPop {
+  0% { transform: scale(.65); opacity: .55; }
+  65% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gmx-wish-count-pop { animation-duration: .01ms !important; }
 }
 
 `}</style>
- {!isCategoryView && <header><div className="head-top"><button className="hamb" aria-label="Open menu" onClick={()=>setMobile(true)} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flex:'0 0 44px',width:44,height:44,cursor:'pointer'}}><Menu/></button><button className="brand" onClick={()=>{setPage('home');setCat('All Collections')}} style={{display:"flex",alignItems:"center",justifyContent:"center",flex:"0 0 auto",width:"clamp(92px, 10vw, 132px)",height:"88px",padding:0,border:0,background:"transparent"}}><img className="brand-logo" src={gmxHeaderLogo} alt="GMX INDU ROPA TRADING" style={{display:"block",width:"100%",height:"86px",maxWidth:"100%",objectFit:"contain"}}/></button><div className="search"><Search size={19}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage('shop')}} placeholder="Search fashion, jewellery, spiritual essentials..."/><button onClick={()=>setPage('shop')}>SEARCH</button></div><div className="head-tools"><select value={country} onChange={e=>{setCountryManuallySelected(true);setCountry(e.target.value)}} aria-label="Currency">{countries.map(c=><option value={c[1]}>{c[0]} · {c[1]}</option>)}</select><select value={lang} onChange={e=>{setLang(e.target.value);try{localStorage.setItem('gmxLanguageManual','1');}catch{}}} aria-label="Language">{LANGUAGE_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><button onClick={()=>setPage('account')}><User/><span>Account</span></button><button onClick={()=>setPage('wishlist')}><Heart/><span>Wishlist</span><i>{wish.length}</i></button><button className="header-cart-button" onClick={()=>setCartOpen(true)}><ShoppingBag/><span>Bag</span><i key={count} aria-live="polite" className="gmx-cart-count-pop">{count}</i></button></div></div>
+ {!isCategoryView && <header><div className="head-top"><button className="hamb" aria-label="Open menu" onClick={()=>setMobile(true)} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flex:'0 0 44px',width:44,height:44,cursor:'pointer'}}><Menu/></button><button className="brand" onClick={()=>{setPage('home');setCat('All Collections')}} style={{display:"flex",alignItems:"center",justifyContent:"center",flex:"0 0 auto",width:"clamp(92px, 10vw, 132px)",height:"88px",padding:0,border:0,background:"transparent"}}><img className="brand-logo" src={gmxHeaderLogo} alt="GMX INDU ROPA TRADING" style={{display:"block",width:"100%",height:"86px",maxWidth:"100%",objectFit:"contain"}}/></button><div className="search"><Search size={19}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage('shop')}} placeholder="Search fashion, jewellery, spiritual essentials..."/><button onClick={()=>setPage('shop')}>SEARCH</button></div><div className="head-tools"><select value={country} onChange={e=>{setCountryManuallySelected(true);setCountry(e.target.value)}} aria-label="Currency">{countries.map(c=><option value={c[1]}>{c[0]} · {c[1]}</option>)}</select><select value={lang} onChange={e=>{setLang(e.target.value);try{localStorage.setItem('gmxLanguageManual','1');}catch{}}} aria-label="Language">{LANGUAGE_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><button onClick={()=>setPage('account')}><User/><span>Account</span></button><button onClick={()=>setPage('wishlist')}><Heart/><span>Wishlist</span><i key={wish.join('|')} aria-live="polite" className="gmx-wish-count-pop">{wish.length}</i></button><button className="header-cart-button" onClick={()=>setCartOpen(true)}><ShoppingBag/><span>Bag</span><i key={count} aria-live="polite" className="gmx-cart-count-pop">{count}</i></button></div></div>
  </header>}
  {mobile&&<div onClick={()=>setMobile(false)} style={{position:'fixed',inset:0,zIndex:10000,background:'rgba(13,18,28,.62)',backdropFilter:'blur(5px)',display:'flex',justifyContent:'flex-start'}}>
   <aside onClick={e=>e.stopPropagation()} style={{width:'min(440px,92vw)',maxWidth:'100%',height:'100%',overflowY:'auto',background:'linear-gradient(160deg,#fff 0%,#fff7f9 100%)',boxShadow:'18px 0 60px rgba(0,0,0,.24)',padding:'22px 22px 28px',boxSizing:'border-box',borderRight:'1px solid #f7c6d3',animation:'gmxDrawerIn .28s ease-out'}}>
