@@ -94,6 +94,8 @@ function translateUiText(value, language){
    const translatedName=dictionary[productDescription[1]]||productDescription[1];
    const endings={
     'Español':', seleccionado cuidadosamente en India para clientes de todo el mundo. Explora los detalles del producto, el material y la información de cuidado antes de realizar el pedido.',
+    'Español (España)':', seleccionado cuidadosamente en India para clientes de todo el mundo. Consulta los detalles del producto, el material y las instrucciones de cuidado antes de realizar el pedido.',
+    'Español (México)':', seleccionado cuidadosamente en India para clientes de todo el mundo. Revisa los detalles del producto, el material y las instrucciones de cuidado antes de hacer tu pedido.',
     'Français':', soigneusement sélectionné en Inde pour des clients du monde entier. Consultez les détails du produit, la matière et les conseils d’entretien avant de commander.',
     'Deutsch':', sorgfältig in Indien für Kunden auf der ganzen Welt ausgewählt. Entdecken Sie Produktdetails, Material und Pflegehinweise vor der Bestellung.',
     'Italiano':', selezionato con cura in India per clienti di tutto il mondo. Scopri i dettagli del prodotto, il materiale e le informazioni sulla cura prima di ordinare.',
@@ -143,7 +145,7 @@ export default function App(){
   const languageFromBrowser=()=>{
    for(const value of browserLanguages){
     const code=value.split('-')[0];
-    const match=LANGUAGE_OPTIONS.find(option=>option.code===code);
+    const match=LANGUAGE_OPTIONS.find(option=>String(option.code).toLowerCase()===value)||LANGUAGE_OPTIONS.find(option=>String(option.code).split('-')[0]===code);
     if(match&&match.value!=='English')return match.value;
    }
    return 'English';
