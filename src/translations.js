@@ -7,9 +7,15 @@ export const LANGUAGE_OPTIONS = [
     "dir": "ltr"
   },
   {
-    "value": "Español",
-    "label": "Español",
-    "code": "es",
+    "value": "Español (España)",
+    "label": "Español (España)",
+    "code": "es-ES",
+    "dir": "ltr"
+  },
+  {
+    "value": "Español (México)",
+    "label": "Español (México)",
+    "code": "es-MX",
     "dir": "ltr"
   },
   {
@@ -129,8 +135,9 @@ export const LANGUAGE_OPTIONS = [
   }
 ];
 export const LANGUAGE_BY_COUNTRY = {
-  "ES": "Español",
-  "MX": "Español",
+  "IN": "English",
+  "ES": "Español (España)",
+  "MX": "Español (México)",
   "AR": "Español",
   "BO": "Español",
   "CL": "Español",
@@ -6119,3 +6126,19 @@ const ATTRIBUTE_LABELS = {
   }
 };
 for (const [language, labels] of Object.entries(ATTRIBUTE_LABELS)) Object.assign(UI_TRANSLATIONS[language], labels);
+
+
+// Regional Spanish storefront dictionaries. Keep the original shared Spanish
+// dictionary as the source, then create independent copies for each locale.
+UI_TRANSLATIONS['Español (España)'] = { ...UI_TRANSLATIONS.Español };
+UI_TRANSLATIONS['Español (México)'] = { ...UI_TRANSLATIONS.Español };
+
+// Keep region-specific wording independent so either locale can be refined safely.
+Object.assign(UI_TRANSLATIONS['Español (España)'], {
+  'Search fashion, jewellery, spiritual essentials...': 'Buscar moda, joyería y artículos espirituales...',
+  'Your full name': 'Nombre completo'
+});
+Object.assign(UI_TRANSLATIONS['Español (México)'], {
+  'Search fashion, jewellery, spiritual essentials...': 'Buscar moda, joyería y artículos espirituales...',
+  'Your full name': 'Nombre completo'
+});
