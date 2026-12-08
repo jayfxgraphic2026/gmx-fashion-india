@@ -125,8 +125,10 @@ function translateUiText(value, language){
 
 export default function App(){
  const noticeTimer=useRef(null);
- const [heroSlide,setHeroSlide]=useState(0);
- useEffect(()=>{const timer=window.setInterval(()=>setHeroSlide(current=>(current+1)%4),3000);return()=>window.clearInterval(timer);},[]);
+ const [heroSlide,setHeroSlide]=useState(1);
+ const [heroTransition,setHeroTransition]=useState(true);
+ useEffect(()=>{const timer=window.setInterval(()=>{setHeroTransition(true);setHeroSlide(current=>current+1);},3000);return()=>window.clearInterval(timer);},[]);
+ const handleHeroTransitionEnd=(event)=>{if(event&& (event.target!==event.currentTarget||event.propertyName!=='transform'))return;if(heroSlide===5){setHeroTransition(false);setHeroSlide(1);}else if(heroSlide===0){setHeroTransition(false);setHeroSlide(4);}};
  const[lang,setLang]=useState(()=>{
   try{
    const manual=localStorage.getItem('gmxLanguageManual')==='1';
@@ -681,66 +683,67 @@ header{position:sticky!important;top:0!important;z-index:1201!important;backgrou
  </div>}
 
  {page==='home'&&<><section className="gmx-hero-slider" aria-label="GMX featured collections">
-  <div className="gmx-hero-track" style={{transform:`translateX(-${heroSlide*100}%)`}}>
-   {[
+  {(()=>{const slides=[
     {image:'/GMX_banner_1_clean_16x5.png',eyebrow:'A WORLD OF INDIAN CRAFT & CULTURE',title:'Heritage, beautifully reimagined.',copy:'Discover the artistry of India through timeless fashion, handcrafted details and meaningful traditions.',logo:true},
     {image:'/GMX_banner_2_clean_16x5.png',eyebrow:'AUTHENTIC INDIAN FASHION',title:'A world of Indian elegance.',copy:'Thoughtfully curated Indian fashion and lifestyle, brought closer to customers around the world.'},
     {image:'/GMX_banner_3_clean_16x5.png',eyebrow:'CELEBRATING PUNJABI CULTURE',title:'Tradition in every detail.',copy:'Explore expressive styles inspired by Punjabi heritage, craftsmanship and timeless celebration.'},
     {image:'/GMX_banner_4_clean_16x5.png',eyebrow:'INDIA CONNECTED TO THE WORLD',title:'Indian artistry. Global reach.',copy:'From apparel and jewellery to spiritual essentials and handicrafts, discover the GMX collection.'}
-   ].map((slide,index)=><article className="gmx-hero-slide" key={slide.image} aria-hidden={heroSlide!==index}>
-    <img className="gmx-hero-background" src={slide.image} alt="" fetchPriority={index===0?'high':'auto'}/>
+   ];const loopSlides=[slides[3],...slides,slides[0]];return <div className="gmx-hero-track" onTransitionEnd={handleHeroTransitionEnd} style={{transform:`translateX(-${heroSlide*100}%)`,transition:heroTransition?'transform .72s cubic-bezier(.22,.75,.25,1)':'none'}}>
+   {loopSlides.map((slide,index)=><article className="gmx-hero-slide" key={`${slide.image}-${index}`} aria-hidden={index!==heroSlide}>
+    <img className="gmx-hero-background" src={slide.image} alt="" fetchPriority={index===1?'high':'auto'}/>
     {slide.logo&&<img className="gmx-hero-logo" src={gmxHeaderLogo} alt="GMX INDU ROPA"/>}
     <div className="gmx-hero-overlay-copy">
      <div className="gmx-hero-eyebrow">{translateUiText(slide.eyebrow,lang)}</div>
      <h1>{translateUiText(slide.title,lang)}</h1>
      <p>{translateUiText(slide.copy,lang)}</p>
      <div className="gmx-hero-actions">
-      <button className="solid gmx-animated" disabled={loadingAction==='shop-collection'} onClick={()=>runAction('shop-collection',()=>{setCat('All Collections');setPage('shop')})}>{actionSpinner('shop-collection')}SHOP COLLECTION <ArrowRight size={17}/></button>
-      <button className="light-btn gmx-animated" disabled={loadingAction==='explore-wholesale'} onClick={()=>runAction('explore-wholesale',()=>setPage('wholesale'))}>{actionSpinner('explore-wholesale')}EXPLORE WHOLESALE</button>
+      <button className="solid gmx-animated gmx-shop-3d" disabled={loadingAction==='shop-collection'} onClick={()=>runAction('shop-collection',()=>{setCat('All Collections');setPage('shop')})}>{actionSpinner('shop-collection')}SHOP COLLECTION <ArrowRight size={17}/></button>
      </div>
     </div>
    </article>)}
-  </div>
-  <button type="button" className="gmx-hero-arrow gmx-hero-prev" aria-label="Previous banner" onClick={()=>setHeroSlide(current=>(current+3)%4)}>‹</button>
-  <button type="button" className="gmx-hero-arrow gmx-hero-next" aria-label="Next banner" onClick={()=>setHeroSlide(current=>(current+1)%4)}>›</button>
-  <div className="gmx-hero-dots" aria-label="Choose banner">{[0,1,2,3].map(index=><button key={index} type="button" className={heroSlide===index?'active':''} aria-label={`Go to banner ${index+1}`} aria-current={heroSlide===index?'true':undefined} onClick={()=>setHeroSlide(index)}/>)}</div>
+  </div>})()}
+  <button type="button" className="gmx-hero-arrow gmx-hero-prev" aria-label="Previous banner" onClick={()=>{setHeroTransition(true);setHeroSlide(current=>current-1);}}>‹</button>
+  <button type="button" className="gmx-hero-arrow gmx-hero-next" aria-label="Next banner" onClick={()=>{setHeroTransition(true);setHeroSlide(current=>current+1);}}>›</button>
+  <div className="gmx-hero-dots" aria-label="Choose banner">{[0,1,2,3].map(index=><button key={index} type="button" className={((heroSlide-1+4)%4)===index?'active':''} aria-label={`Go to banner ${index+1}`} aria-current={((heroSlide-1+4)%4)===index?'true':undefined} onClick={()=>{setHeroTransition(true);setHeroSlide(index+1);}}/>)}</div>
  </section>
  <style>{`
  .gmx-hero-slider{position:relative;width:100%;height:clamp(300px,31.25vw,560px);min-height:300px;overflow:hidden;background:#f8eee3;border-bottom:1px solid #e8dccb;isolation:isolate}
- .gmx-hero-track{display:flex;width:100%;height:100%;transition:transform .75s cubic-bezier(.22,.75,.25,1);will-change:transform}
+ .gmx-hero-track{display:flex;width:100%;height:100%;will-change:transform}
  .gmx-hero-slide{position:relative;flex:0 0 100%;width:100%;height:100%;overflow:hidden}
  .gmx-hero-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block}
- .gmx-hero-slide:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,250,243,.32),rgba(255,250,243,.10) 48%,transparent 78%);pointer-events:none}
- .gmx-hero-overlay-copy{position:absolute;z-index:2;left:6.2%;top:50%;transform:translateY(-50%);width:min(42%,620px);color:#392315;text-align:left}
- .gmx-hero-eyebrow{font-size:clamp(8px,.75vw,12px);letter-spacing:.22em;text-transform:uppercase;color:#94703d;font-weight:700;margin-bottom:14px}
- .gmx-hero-overlay-copy h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(25px,3.2vw,52px);line-height:1.08;letter-spacing:-.025em;color:#392315;margin:0 0 13px;font-weight:600}
- .gmx-hero-overlay-copy p{font-size:clamp(10px,1vw,15px);line-height:1.65;color:#66513e;max-width:510px;margin:0}
- .gmx-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
- .gmx-hero-actions button{font-size:10px;padding:11px 15px;letter-spacing:.08em;border-radius:2px}
- .gmx-hero-actions .solid{background:#30231c;border:1px solid #30231c;color:#fff}
- .gmx-hero-actions .light-btn{background:rgba(255,255,255,.62);border:1px solid #aa895a;color:#503c2b}
+ .gmx-hero-slide:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,250,243,.42),rgba(255,250,243,.17) 52%,transparent 82%);pointer-events:none}
+ .gmx-hero-overlay-copy{position:absolute;z-index:2;left:6.2%;top:50%;transform:translateY(-50%);width:min(42%,620px);max-height:88%;overflow:hidden;box-sizing:border-box;color:#392315;text-align:left;overflow-wrap:anywhere}
+ .gmx-hero-eyebrow{font-size:clamp(8px,.75vw,12px);letter-spacing:.16em;text-transform:uppercase;color:#80602f;font-weight:700;margin-bottom:10px;overflow-wrap:anywhere}
+ .gmx-hero-overlay-copy h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(23px,2.8vw,46px);line-height:1.08;letter-spacing:-.025em;color:#392315;margin:0 0 10px;font-weight:600;overflow-wrap:anywhere;hyphens:auto}
+ .gmx-hero-overlay-copy p{font-size:clamp(10px,.92vw,14px);line-height:1.5;color:#5e4937;max-width:470px;margin:0;overflow-wrap:anywhere}
+ .gmx-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:17px}
+ .gmx-hero-actions button{font-size:10px;padding:12px 17px;letter-spacing:.08em;border-radius:5px}
+ .gmx-hero-actions .gmx-shop-3d{background:linear-gradient(180deg,#49352a 0%,#2e2019 100%);border:1px solid #6b4b32;color:#fff;box-shadow:0 5px 0 #17100c,0 8px 15px rgba(37,24,15,.28),inset 0 1px 0 rgba(255,255,255,.28);text-shadow:0 1px 1px rgba(0,0,0,.35);transform:translateY(-2px);transition:transform .15s ease,box-shadow .15s ease}
+ .gmx-hero-actions .gmx-shop-3d:hover{transform:translateY(-4px);box-shadow:0 7px 0 #17100c,0 12px 18px rgba(37,24,15,.3),inset 0 1px 0 rgba(255,255,255,.3)}
+ .gmx-hero-actions .gmx-shop-3d:active{transform:translateY(2px);box-shadow:0 1px 0 #17100c,0 3px 7px rgba(37,24,15,.2)}
  .gmx-hero-logo{position:absolute;z-index:3;left:31%;top:9%;width:clamp(82px,10vw,150px);height:auto;object-fit:contain;filter:drop-shadow(0 2px 8px rgba(255,255,255,.45))}
  .gmx-hero-arrow{position:absolute;z-index:4;top:50%;transform:translateY(-50%);width:42px;height:42px;border:1px solid rgba(151,113,61,.4);border-radius:50%;background:rgba(255,255,255,.88);color:#38291d;font-size:32px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 18px rgba(44,30,18,.12)}
  .gmx-hero-prev{left:18px}.gmx-hero-next{right:18px}
- .gmx-hero-dots{position:absolute;z-index:4;left:50%;bottom:17px;transform:translateX(-50%);display:flex;align-items:center;gap:9px}
+ .gmx-hero-dots{position:absolute;z-index:4;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:9px}
  .gmx-hero-dots button{width:9px;height:9px;padding:0;border:1px solid #9e7c4b;border-radius:50%;background:rgba(255,255,255,.8);cursor:pointer}
  .gmx-hero-dots button.active{width:25px;border-radius:8px;background:#b98b35}
  @media(max-width:760px){
-  .gmx-hero-slider{height:390px;min-height:390px}
-  .gmx-hero-background{top:0;bottom:auto;height:auto;aspect-ratio:16/5;object-fit:contain;background:#f8eee3}
-  .gmx-hero-slide:after{background:linear-gradient(180deg,transparent 0%,rgba(255,250,243,.25) 36%,#fffaf3 100%);top:100px}
-  .gmx-hero-overlay-copy{left:8%;top:153px;bottom:auto;transform:none;width:84%;text-align:center}
-  .gmx-hero-eyebrow{font-size:8px;letter-spacing:.15em;margin-bottom:8px}
-  .gmx-hero-overlay-copy h1{font-size:clamp(24px,7vw,34px);margin-bottom:7px}
-  .gmx-hero-overlay-copy p{font-size:11px;line-height:1.45;margin:0 auto;max-width:420px}
-  .gmx-hero-actions{justify-content:center;gap:7px;margin-top:12px}
-  .gmx-hero-actions button{font-size:8px;padding:9px 10px}
-  .gmx-hero-logo{left:50%;top:7%;transform:translateX(-50%);width:86px}
-  .gmx-hero-arrow{top:68px;width:32px;height:32px;font-size:25px}
-  .gmx-hero-prev{left:8px}.gmx-hero-next{right:8px}
-  .gmx-hero-dots{bottom:10px;gap:7px}
+  .gmx-hero-slider{height:clamp(280px,72vw,410px);min-height:280px}
+  .gmx-hero-background{object-fit:cover;object-position:center}
+  .gmx-hero-slide:after{background:linear-gradient(90deg,rgba(255,249,240,.90) 0%,rgba(255,249,240,.76) 56%,rgba(255,249,240,.12) 100%)}
+  .gmx-hero-overlay-copy{left:8%;top:50%;bottom:auto;transform:translateY(-50%);width:62%;max-height:78%;box-sizing:border-box;text-align:left;overflow:hidden;padding:8px 9px;border-radius:8px;background:rgba(255,249,240,.18)}
+  .gmx-hero-eyebrow{font-size:clamp(7px,1.65vw,9px);letter-spacing:.09em;margin:0 0 6px;line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+  .gmx-hero-overlay-copy h1{font-size:clamp(17px,4.7vw,27px);line-height:1.08;margin:0 0 6px;letter-spacing:-.02em;max-width:100%;overflow-wrap:anywhere;word-break:normal}
+  .gmx-hero-overlay-copy p{font-size:clamp(8px,2.15vw,10px);line-height:1.32;margin:0;max-width:100%;overflow-wrap:anywhere}
+  .gmx-hero-actions{justify-content:flex-start;gap:6px;margin-top:10px}
+  .gmx-hero-actions button{font-size:8px;padding:9px 10px;letter-spacing:.035em;max-width:100%;white-space:normal}
+  .gmx-hero-logo{left:31%;top:5%;width:75px}
+  .gmx-hero-arrow{top:50%;width:30px;height:30px;font-size:23px}
+  .gmx-hero-prev{left:6px}.gmx-hero-next{right:6px}
+  .gmx-hero-dots{bottom:7px;gap:6px}
+  .gmx-hero-dots button{width:7px;height:7px}.gmx-hero-dots button.active{width:19px}
  }
- @media(prefers-reduced-motion:reduce){.gmx-hero-track{transition:none}}
+ @media(prefers-reduced-motion:reduce){.gmx-hero-track{transition:none!important}}
  `}</style>
  <div className="trust-strip"><span><Truck/> International shipping support</span><span><ShieldCheck/> Secure shopping experience</span><span><Package/> Carefully selected collections</span><span><Globe/> Made in India, for the world</span></div>
  <section className="section"><div className="section-head"><div><label>FIND YOUR NEXT FAVOURITE</label><h2>Shop by <i>collection</i></h2></div><button className="text-link" onClick={()=>setPage('shop')}>VIEW ALL COLLECTIONS <ArrowRight size={16}/></button></div><div className="category-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:'26px 18px',alignItems:'start'}}>{cats.slice(1).map(c=><button key={c} className="category-tile" onClick={()=>openCategory(c)} style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'flex-start',gap:12,width:'100%',minWidth:0,padding:'10px 7px 12px',border:'1px solid rgba(216,179,106,.42)',borderRadius:18,background:'linear-gradient(180deg,#fffdf9 0%,#fff7f8 100%)',boxShadow:'0 7px 22px rgba(35,25,12,.08)',cursor:'pointer',textAlign:'center',boxSizing:'border-box',overflow:'visible'}}><img src={CATEGORY_THUMBNAILS[c]} alt={c} loading="lazy" style={{position:'static',display:'block',flex:'0 0 auto',width:'clamp(112px, 15vw, 164px)',height:'clamp(112px, 15vw, 164px)',maxWidth:'100%',aspectRatio:'1 / 1',objectFit:'cover',objectPosition:'center',borderRadius:'50%',border:'4px solid #d8b36a',outline:'3px solid rgba(216,179,106,.20)',boxShadow:'0 9px 24px rgba(35,25,12,.22),0 0 0 5px rgba(255,255,255,.92)',background:'#fff'}}/><span className="gmx-category-name">{c}</span></button>)}</div></section>
