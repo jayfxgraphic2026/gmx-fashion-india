@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {Search,ShoppingBag,Heart,User,Menu,Globe,ChevronDown,Plus,Minus,X,ArrowRight,Star,Truck,ShieldCheck,Package,Share2,MessageCircle,SlidersHorizontal,Check,MapPin,Mail} from 'lucide-react';
 import seed from './catalog.json';
 import gmxHeaderLogo from './gmx-indu-ropa-logo-header.jpg';
+import gmxIntroLogo from './gmx-intro-logo-full-hd.png';
 import gmxRoundEmblem from './gmx-round-brand-emblem.jpg';
 import { supabase } from './supabase';
 import { UI_TRANSLATIONS, LANGUAGE_OPTIONS, LANGUAGE_BY_COUNTRY } from './translations.js';
@@ -129,6 +130,8 @@ function translateUiText(value, language){
 
 export default function App(){
  const noticeTimer=useRef(null);
+ const [showLogoIntro,setShowLogoIntro]=useState(true);
+ useEffect(()=>{const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;const timer=window.setTimeout(()=>setShowLogoIntro(false),reducedMotion?250:2300);return()=>window.clearTimeout(timer);},[]);
  const [heroSlide,setHeroSlide]=useState(1);
  const [heroTransition,setHeroTransition]=useState(true);
  useEffect(()=>{const timer=window.setInterval(()=>{setHeroTransition(true);setHeroSlide(current=>current+1);},4000);return()=>window.clearInterval(timer);},[]);
@@ -216,6 +219,7 @@ export default function App(){
  [editingAddressId,setEditingAddressId]=useState(null),[addressFormOpen,setAddressFormOpen]=useState(false),[addressBusy,setAddressBusy]=useState(false),
  [orderHistory,setOrderHistory]=useState([]),[orderItemsById,setOrderItemsById]=useState({}),[ordersBusy,setOrdersBusy]=useState(false),
  [selectedAddressId,setSelectedAddressId]=useState(''),[guestDetails,setGuestDetails]=useState({name:'',email:'',phone:'',address_line1:'',address_line2:'',city:'',state:'',postal_code:'',country:'United States'}),[orderBusy,setOrderBusy]=useState(false),[lastPlacedOrder,setLastPlacedOrder]=useState(null),[shippingSetting,setShippingSetting]=useState(null),[shippingLoading,setShippingLoading]=useState(false),[shippingLoadError,setShippingLoadError]=useState(''),[trackOrderQuery,setTrackOrderQuery]=useState(''),[trackOrderResult,setTrackOrderResult]=useState(null),[trackOrderMessage,setTrackOrderMessage]=useState(''),[policyPage,setPolicyPage]=useState(''),[selectedPaymentMethod,setSelectedPaymentMethod]=useState('mercadopago'),[paymentReference,setPaymentReference]=useState('');
+ const [checkoutAddressWarning,setCheckoutAddressWarning]=useState('');
  const [loadingAction,setLoadingAction]=useState('');
  const [cartFlights,setCartFlights]=useState([]);
  const cartFlightTimers=useRef([]);
@@ -311,12 +315,20 @@ export default function App(){
   if(!items.length){showNotice('Your bag is empty.');return;}
   const preferred=addresses.find(a=>a.is_default)||addresses[0];
   if(authUser&&preferred)setSelectedAddressId(preferred.id);
-  setCartOpen(false);setPage('checkout');
+  setCheckoutAddressWarning('');setCartOpen(false);setPage('checkout');
  }
  async function placeCustomerOrder(){
   if(!items.length){showNotice('Your bag is empty.');return;}
   const address=authUser?addresses.find(a=>String(a.id)===String(selectedAddressId)):{label:'Guest',recipient_name:guestDetails.name,phone:guestDetails.phone,address_line1:guestDetails.address_line1,address_line2:guestDetails.address_line2,city:guestDetails.city,state:guestDetails.state,postal_code:guestDetails.postal_code,country:guestDetails.country};
-  if(!address||!address.recipient_name||!address.phone||!address.address_line1||!address.city||!address.state||!address.postal_code||!address.country||(!authUser&&!guestDetails.email)){showNotice('Please complete all required delivery and contact details.');return;}
+  const requiredAddressFields=[['recipient_name','name'],['phone','phone number'],['address_line1','street address'],['city','city'],['state','state / province'],['postal_code','postal / ZIP code'],['country','country']];
+  const missingAddressFields=requiredAddressFields.filter(([field])=>!String(address?.[field]??'').trim()).map(([,label])=>label);
+  const missingEmail=!authUser&&!String(guestDetails.email||'').trim();
+  if(!address||missingAddressFields.length||missingEmail){
+   setCheckoutAddressWarning(!address?'Please select a saved delivery address or add a new address before continuing.':missingEmail?'Please enter your email address before continuing.':`Please complete your delivery details: ${missingAddressFields.join(', ')}.`);
+   window.setTimeout(()=>document.getElementById('gmx-checkout-address')?.scrollIntoView({behavior:'smooth',block:'center'}),60);
+   return;
+  }
+  setCheckoutAddressWarning('');
   if(items.some(p=>!Number.isFinite(Number(p.price))||Number(p.price)<=0)){showNotice('A product has no confirmed price. Please contact our team before ordering.');return;}
   setOrderBusy(true);
   try{
@@ -454,6 +466,13 @@ export default function App(){
  const activeLanguageMeta=LANGUAGE_OPTIONS.find(option=>option.value===lang)||LANGUAGE_OPTIONS[0];
  return <div lang={activeLanguageMeta.code} dir={activeLanguageMeta.dir}>
  <style>{`
+.gmx-logo-intro{position:fixed;inset:0;z-index:30000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 44%,#fff 0%,#fffefa 62%,#f7f2e8 100%);animation:gmxIntroBackdrop 2.3s ease both;pointer-events:all}
+.gmx-logo-intro::before{content:'';position:absolute;width:min(72vw,360px);aspect-ratio:1;border:1px solid rgba(181,145,70,.24);border-radius:50%;box-shadow:0 0 0 12px rgba(181,145,70,.035),inset 0 0 26px rgba(181,145,70,.045);animation:gmxIntroHalo 1.9s cubic-bezier(.2,.7,.25,1) both}
+.gmx-logo-intro img{position:relative;z-index:1;display:block;width:min(46vw,250px);max-width:72vw;height:auto;object-fit:contain;filter:drop-shadow(0 10px 24px rgba(18,35,56,.09));animation:gmxIntroLogo 2.15s cubic-bezier(.2,.74,.25,1) both}
+@keyframes gmxIntroLogo{0%{opacity:0;transform:translateY(16px) scale(.84);filter:blur(5px) drop-shadow(0 10px 24px rgba(18,35,56,.05))}20%{opacity:1;transform:translateY(0) scale(1);filter:blur(0) drop-shadow(0 10px 24px rgba(18,35,56,.09))}72%{opacity:1;transform:translateY(0) scale(1.015)}100%{opacity:0;transform:translateY(-5px) scale(1.045)}}
+@keyframes gmxIntroHalo{0%{opacity:0;transform:scale(.72)}35%{opacity:1}100%{opacity:0;transform:scale(1.12)}}
+@keyframes gmxIntroBackdrop{0%,78%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.gmx-logo-intro,.gmx-logo-intro img,.gmx-logo-intro::before{animation-duration:.01ms!important;animation-iteration-count:1!important}}
 .category-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:18px 14px!important;align-items:stretch!important}
 .category-tile{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;min-width:0!important;overflow:visible!important}
 .category-tile .gmx-category-name{position:static!important;display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;width:100%!important;min-height:82px!important;height:auto!important;padding:10px 8px!important;box-sizing:border-box!important;border:1px solid #d99ab5!important;border-radius:12px!important;background:linear-gradient(135deg,#fff7fa 0%,#f3d5e4 100%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.98),0 4px 12px rgba(116,19,63,.16)!important;color:#74133f!important;font-family:'Trebuchet MS','Segoe UI',Arial,sans-serif!important;font-size:13px!important;font-weight:900!important;line-height:1.25!important;letter-spacing:.1px!important;text-align:center!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;text-shadow:none!important}
@@ -676,6 +695,7 @@ header{position:sticky!important;top:0!important;z-index:1201!important;backgrou
 }
 
 `}</style>
+ {showLogoIntro&&<div className="gmx-logo-intro" role="status" aria-label="GMX INDU ROPA TRADING"><img src={gmxIntroLogo} alt="GMX INDU ROPA TRADING"/></div>}
  {!isCategoryView && <header><div className="head-top"><button className="hamb" aria-label="Open menu" onClick={()=>setMobile(true)} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flex:'0 0 44px',width:44,height:44,cursor:'pointer'}}><Menu/></button><button className="brand" onClick={()=>{setPage('home');setCat('All Collections')}} style={{display:"flex",alignItems:"center",justifyContent:"center",flex:"0 0 auto",width:"clamp(92px, 10vw, 132px)",height:"88px",padding:0,border:0,background:"transparent"}}><img className="brand-logo" src={gmxHeaderLogo} alt="GMX INDU ROPA TRADING" style={{display:"block",width:"100%",height:"86px",maxWidth:"100%",objectFit:"contain"}}/></button><div className="search"><Search size={19}/><input value={search} onChange={e=>{setSearch(e.target.value);setPage('shop')}} placeholder="Search fashion, jewellery, spiritual essentials..."/><button onClick={()=>setPage('shop')}>SEARCH</button></div><div className="head-tools"><select value={country} onChange={e=>{setCountryManuallySelected(true);setCountry(e.target.value)}} aria-label="Currency">{countries.map(c=><option value={c[1]}>{c[0]} · {c[1]}</option>)}</select><select value={lang} onChange={e=>{setLang(e.target.value);try{localStorage.setItem('gmxLanguageManual','1');}catch{}}} aria-label="Language">{LANGUAGE_OPTIONS.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select><button onClick={()=>setPage('account')}><User/><span>Account</span></button><button onClick={()=>setPage('wishlist')}><Heart/><span>Wishlist</span><i key={wish.join('|')} aria-live="polite" className="gmx-wish-count-pop">{wish.length}</i></button><button className="header-cart-button" onClick={()=>setCartOpen(true)}><ShoppingBag/><span>Bag</span><i key={count} aria-live="polite" className="gmx-cart-count-pop">{count}</i></button></div></div>
  </header>}
  {mobile&&<div onClick={()=>setMobile(false)} style={{position:'fixed',inset:0,zIndex:10000,background:'rgba(13,18,28,.62)',backdropFilter:'blur(5px)',display:'flex',justifyContent:'flex-start'}}>
@@ -773,25 +793,26 @@ header{position:sticky!important;top:0!important;z-index:1201!important;backgrou
  {page==='checkout'&&<section className="section form-page">
   <div className="crumb">HOME / BAG / CHECKOUT</div><label>SECURE ORDER DETAILS</label><h2>Complete your <i>order.</i></h2>
   <div style={{maxWidth:'900px',display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(280px,1fr))',gap:'22px',marginTop:'22px'}}>
-   <div className="contact-card"><h3>Delivery address</h3>
+   <div className="contact-card" id="gmx-checkout-address"><h3>Delivery address</h3>
     {authUser && (addresses.length > 0) && (
       <div style={{display:'grid',gap:'12px'}}>
        {addresses.map((a) => (
         <label key={a.id} style={{display:'flex',gap:'10px',alignItems:'flex-start',border:'1px solid #e8e0d8',borderRadius:'9px',padding:'12px',cursor:'pointer'}}>
-         <input type="radio" name="checkout-address" checked={String(selectedAddressId)===String(a.id)} onChange={()=>setSelectedAddressId(a.id)}/>
+         <input type="radio" name="checkout-address" checked={String(selectedAddressId)===String(a.id)} onChange={()=>{setSelectedAddressId(a.id);setCheckoutAddressWarning('')}}/>
          <span><b>{a.label}{a.is_default ? ' · DEFAULT' : ''}</b><br/>{a.recipient_name} · {a.phone}<br/>{a.address_line1}{a.address_line2 ? ', '+a.address_line2 : ''}, {a.city}, {a.state} {a.postal_code}, {a.country}</span>
         </label>
        ))}
       </div>
     )}
     {!authUser&&<><p className="muted">Guest checkout — no account or password required.</p><div className="checkout-guest-address">
-      {['name','email','phone','address_line1','address_line2'].map((key)=>{const labels={name:'Full name',email:'Email address',phone:'Phone / WhatsApp',address_line1:'Street address',address_line2:'Apartment / Landmark (optional)'};return <label key={key}>{labels[key]}<input required={key!=='address_line2'} type={key==='email'?'email':'text'} value={guestDetails[key]} onChange={e=>setGuestDetails(v=>({...v,[key]:e.target.value}))} placeholder={labels[key]}/></label>})}
-      <label>City<input list="gmx-city-options" value={guestDetails.city} onChange={e=>setGuestDetails(v=>({...v,city:e.target.value}))} required placeholder="Select or type city"/><datalist id="gmx-city-options">{(CITY_OPTIONS[countryByName(guestDetails.country)?.[3]]||[]).map(city=><option key={city} value={city}/>)}</datalist></label>
-      <label>State / Province{STATE_OPTIONS[countryByName(guestDetails.country)?.[3]]?<select value={guestDetails.state} onChange={e=>setGuestDetails(v=>({...v,state:e.target.value}))} required><option value="">Select state / province</option>{STATE_OPTIONS[countryByName(guestDetails.country)[3]].map(st=><option key={st} value={st}>{st}</option>)}</select>:<input value={guestDetails.state} onChange={e=>setGuestDetails(v=>({...v,state:e.target.value}))} required placeholder="Enter state / province"/>}</label>
-      <label>Postal / ZIP code<input value={guestDetails.postal_code} onChange={e=>setGuestDetails(v=>({...v,postal_code:e.target.value}))} required placeholder="Postal / ZIP code"/></label>
-      <label>Country<select value={guestDetails.country} onChange={e=>setGuestDetails(v=>({...v,country:e.target.value,state:'',city:''}))} required><option value="">Select country</option>{countries.map(c=><option key={c[3]} value={c[0]}>{c[0]}</option>)}</select></label>
+      {['name','email','phone','address_line1','address_line2'].map((key)=>{const labels={name:'Full name',email:'Email address',phone:'Phone / WhatsApp',address_line1:'Street address',address_line2:'Apartment / Landmark (optional)'};return <label key={key}>{labels[key]}<input required={key!=='address_line2'} type={key==='email'?'email':'text'} value={guestDetails[key]} onChange={e=>{setGuestDetails(v=>({...v,[key]:e.target.value}));setCheckoutAddressWarning('')}} placeholder={labels[key]}/></label>})}
+      <label>City<input list="gmx-city-options" value={guestDetails.city} onChange={e=>{setGuestDetails(v=>({...v,city:e.target.value}));setCheckoutAddressWarning('')}} required placeholder="Select or type city"/><datalist id="gmx-city-options">{(CITY_OPTIONS[countryByName(guestDetails.country)?.[3]]||[]).map(city=><option key={city} value={city}/>)}</datalist></label>
+      <label>State / Province{STATE_OPTIONS[countryByName(guestDetails.country)?.[3]]?<select value={guestDetails.state} onChange={e=>{setGuestDetails(v=>({...v,state:e.target.value}));setCheckoutAddressWarning('')}} required><option value="">Select state / province</option>{STATE_OPTIONS[countryByName(guestDetails.country)[3]].map(st=><option key={st} value={st}>{st}</option>)}</select>:<input value={guestDetails.state} onChange={e=>{setGuestDetails(v=>({...v,state:e.target.value}));setCheckoutAddressWarning('')}} required placeholder="Enter state / province"/>}</label>
+      <label>Postal / ZIP code<input value={guestDetails.postal_code} onChange={e=>{setGuestDetails(v=>({...v,postal_code:e.target.value}));setCheckoutAddressWarning('')}} required placeholder="Postal / ZIP code"/></label>
+      <label>Country<select value={guestDetails.country} onChange={e=>{setGuestDetails(v=>({...v,country:e.target.value,state:'',city:''}));setCheckoutAddressWarning('')}} required><option value="">Select country</option>{countries.map(c=><option key={c[3]} value={c[0]}>{c[0]}</option>)}</select></label>
      </div></>}
-    {authUser&&<button className="outline" style={{marginTop:'14px'}} onClick={()=>setPage('account')}>MANAGE ADDRESSES</button>}
+    {authUser&&<button className="outline" style={{marginTop:'14px'}} onClick={()=>{setCheckoutAddressWarning('');setPage('account')}}>MANAGE ADDRESSES</button>}
+    {checkoutAddressWarning&&<p id="gmx-checkout-address-warning" role="alert" style={{margin:'16px 0 0',padding:'12px 14px',border:'1px solid #f1a5a5',borderLeft:'4px solid #dc2626',borderRadius:'9px',background:'#fff1f2',color:'#b91c1c',fontSize:'14px',fontWeight:800,lineHeight:1.5}}><span aria-hidden="true" style={{marginRight:7}}>⚠</span>{checkoutAddressWarning}</p>}
    </div>
    <div className="contact-card"><h3>Order summary</h3>
     {items.map((p,i)=><div key={`${p.id}-${p.variantId||'base'}-${i}`} style={{display:'flex',justifyContent:'space-between',gap:'12px',padding:'9px 0',borderBottom:'1px solid #eee'}}><span>{p.name} × {p.qty}<small style={{display:'block'}}>{p.variantSize||p.variantColor?`Size: ${p.variantSize||'—'} · Colour: ${p.variantColor||'—'}`:''}</small></span><b>{money(Number(p.price)*p.qty,country)}</b></div>)}
@@ -810,7 +831,7 @@ header{position:sticky!important;top:0!important;z-index:1201!important;backgrou
      </div>
     </div>
     <p className="muted">After the order is saved, use the button on the confirmation page to open Mercado Pago in this tab. Your payment remains Pending until the merchant verifies it. Import duty and final shipping charges may be confirmed before dispatch.</p>
-    <button className="solid full" disabled={orderBusy||!items.length||(authUser&&!selectedAddressId)||shippingLoading} onClick={placeCustomerOrder}>{orderBusy?'SAVING ORDER...':'PLACE ORDER · CONTINUE TO PAYMENT'}</button>
+    <button className="solid full" disabled={orderBusy||!items.length||shippingLoading} onClick={placeCustomerOrder}>{orderBusy?'SAVING ORDER...':'PLACE ORDER · CONTINUE TO PAYMENT'}</button>
    </div>
   </div>
   <button className="text-link" style={{marginTop:'20px'}} onClick={()=>{setPage('home');setCartOpen(true)}}>← BACK TO SHOPPING BAG</button>
