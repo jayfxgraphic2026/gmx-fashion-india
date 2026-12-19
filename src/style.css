@@ -10,3 +10,10 @@
 /* Targeted fix: align New Arrivals card action buttons without changing other product grids. */
 .new-arrivals-section .product-card .p-info{min-height:100%;}
 .new-arrivals-section .product-card .card-actions{margin-top:auto;padding-top:12px;}
+/* Product detail page: dedicated full-page layout; other site sections remain unchanged. */
+.product-detail-page{min-height:65vh;padding-top:28px!important;background:#fff;}
+.product-detail-top{max-width:1200px;margin:0 auto 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;}
+.product-detail-url{font-size:11px;color:#8b8187;overflow-wrap:anywhere;}
+.product-detail-layout{max-width:1200px!important;width:100%!important;margin:0 auto!important;max-height:none!important;overflow:visible!important;align-self:auto!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;box-shadow:none!important;border:1px solid #eee5e8;border-radius:16px;padding:clamp(16px,3vw,32px)!important;}
+.product-detail-layout .modal-close{display:none!important;}
+@media(max-width:760px){.product-detail-layout{grid-template-columns:1fr!important;padding:16px!important;}.product-detail-top{align-items:flex-start;}}
